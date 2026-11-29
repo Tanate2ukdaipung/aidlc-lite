@@ -22,7 +22,7 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 
 | Flag / Command | Action |
 |---|---|
-| `--version` | Print `AI-DLC Lite v2.7.0-lite (based on awslabs/aidlc-workflows v2.7.0, pure Markdown — zero hooks, zero bun)` and stop. |
+| `--version` | Print `AI-DLC Lite v0.1.0 (AI-DLC v2.7.0 methodology, pure Markdown)` and stop. |
 | `--help` | Print the command table, the 11 scopes from `.agents/workflows/scope-matrix.md`, and stop. |
 | `--doctor` | Run the **Workspace Doctor** check (Section 7 below) and stop. |
 | `--status` | Read `<record>/aidlc-state.md` and report active space, active intent, scope, depth, test strategy, completed/pending stages, and next step. Stop. |
