@@ -82,6 +82,43 @@ aidlc-lite/
    - `/aidlc --status` / `/aidlc --resume` — Check progress or resume across sessions.
    - `/aidlc-<stage>` — Run any individual stage in isolation (e.g., `/aidlc-requirements-analysis`, `/aidlc-domain-design`).
 
+## Optional Universal Hooks (`v0.2.0` — Python 3 Stdlib, Zero Bun)
+
+AI-DLC Lite works 100% as pure Markdown (`v0.1.0`), and also ships **6 lightweight, advisory-by-default hooks** written in pure **Python 3 stdlib** (`.agents/hooks/aidlc_hook.py` — zero Bun, zero `npm`/`pip` packages, zero `~/.kiro/settings/permissions.yaml` edits).
+
+| Hook | Event | Default (`advisory`) | Opt-in (`strict`) |
+|---|---|---|---|
+| `session-resume` | `SessionStart` | Injects active intent/stage resume context & logs `SESSION_STARTED`/`SESSION_RESUMED` | Same |
+| `audit-write` | `PostToolUse` | Auto-appends `ARTIFACT_UPDATED` to `audit.md` on intent artifact edits | Same |
+| `advisory-sensors` | `PostToolUse` | Warns on missing H1/H2, leftover `TBD`/`TODO`, unbalanced code/Mermaid fences, missing traceability IDs | Same |
+| `plan-approval-guard` | `PreToolUse` | Warns if editing app source during `code-generation` before `[Answer]: Approve Plan` | **Blocks** edit |
+| `safety-guard` | `PreToolUse` | Warns on destructive `rm -rf aidlc`, `git push --force`, `git reset --hard` | **Blocks** command |
+| `checkpoint` | `PreCompact` / `SubagentStop` / `SessionEnd` | Logs checkpoints & writes `.aidlc-recovery.md` on compaction | Same |
+
+### Enable Hooks for Your Harness (8 Supported Harnesses)
+
+`.agents/hooks.json` (Antigravity / Gemini CLI) is active out of the box in `advisory` mode. Activate or disable any harness safely without clobbering your existing hooks:
+
+```bash
+# Check current mode and enabled harnesses
+python3 .agents/hooks/enable.py --status
+
+# Enable hooks for one or more harnesses:
+# antigravity | claude | codex | cursor | copilot | kiro-ide | kiro-cli | opencode | all
+python3 .agents/hooks/enable.py claude cursor kiro-ide
+
+# Switch mode (advisory = default, strict = blocking guards, off = pure v0.1.0 Markdown)
+python3 .agents/hooks/enable.py --mode strict
+# Or override per-session via env var:
+# AIDLC_HOOK_MODE=strict  |  AIDLC_HOOK_MODE=off  |  AIDLC_ALLOW_DESTRUCTIVE=1
+
+# Cleanly uninstall AI-DLC Lite hooks for a harness
+python3 .agents/hooks/enable.py claude --uninstall
+
+# Run hook unit tests
+python3 .agents/hooks/tests/test_hooks.py -v
+```
+
 ## Scopes at a Glance
 
 | Scope | Depth | Stages | Best For |

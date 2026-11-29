@@ -1,0 +1,46 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 .agents/hooks/aidlc_hook.py --harness codex --event session-start"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|Patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 .agents/hooks/aidlc_hook.py --harness codex --event pre-tool"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|Patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 .agents/hooks/aidlc_hook.py --harness codex --event post-tool"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 .agents/hooks/aidlc_hook.py --harness codex --event session-end"
+          }
+        ]
+      }
+    ]
+  }
+}

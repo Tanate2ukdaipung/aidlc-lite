@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "python3 .agents/hooks/aidlc_hook.py --harness cursor --event session-start"
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "python3 .agents/hooks/aidlc_hook.py --harness cursor --event pre-tool"
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "python3 .agents/hooks/aidlc_hook.py --harness cursor --event post-tool"
+      }
+    ],
+    "preCompact": [
+      {
+        "command": "python3 .agents/hooks/aidlc_hook.py --harness cursor --event pre-compact"
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "python3 .agents/hooks/aidlc_hook.py --harness cursor --event session-end"
+      }
+    ]
+  }
+}

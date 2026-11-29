@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "aidlc-lite-pre-tool",
+      "trigger": "PreToolUse",
+      "description": "Advisory/strict Code Generation Plan Approval and destructive command safety guard.",
+      "action": {
+        "type": "command",
+        "command": "python3 .agents/hooks/aidlc_hook.py --harness kiro-ide --event pre-tool"
+      }
+    }
+  ]
+}

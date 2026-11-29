@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Unit tests for AI-DLC Lite v0.2.0 universal Python 3 hooks and adapters."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+HOOK_SCRIPT = REPO_ROOT / ".agents" / "hooks" / "aidlc_hook.py"
+ENABLE_SCRIPT = REPO_ROOT / ".agents" / "hooks" / "enable.py"
+ADAPTERS_DIR = REPO_ROOT / ".agents" / "hooks" / "adapters"
+
+
+def invoke_hook(
+    harness: str,
+    event: str,
+    payload: dict,
+    env_extra: dict | None = None,
+) -> tuple[int, dict, str]:
+    env = dict(os.environ)
+    env.pop("AIDLC_HOOK_MODE", None)
+    env.pop("AIDLC_DISABLE_HOOKS", None)
+    env.pop("AIDLC_ALLOW_DESTRUCTIVE", None)
+    if env_extra:
+        env.update(env_extra)
+    proc = subprocess.run(
+        [sys.executable, str(HOOK_SCRIPT), "--harness", harness, "--event", event],
+        input=json.dumps(payload),
+        text=True,
+        capture_output=True,
+        env=env,
+        check=False,
+    )
+    out = json.loads(proc.stdout.strip()) if proc.stdout.strip() else {}
+    return proc.returncode, out, proc.stderr
+
+
+class TestAidlcLiteHooks(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp(prefix="aidlc-lite-hook-test-"))
+        # Minimal workspace tree with hooks config + active intent
+        (self.tmp / ".agents" / "hooks").mkdir(parents=True)
+        shutil.copy2(REPO_ROOT / ".agents" / "hooks" / "config.json", self.tmp / ".agents" / "hooks" / "config.json")
+        (self.tmp / "aidlc").mkdir(parents=True)
+        (self.tmp / "aidlc" / "active-space").write_text("default\n", encoding="utf-8")
+        self.record = self.tmp / "aidlc" / "spaces" / "default" / "intents" / "demo-20261129"
+        self.record.mkdir(parents=True)
+        (self.tmp / "aidlc" / "spaces" / "default" / "intents" / "active-intent").write_text(
+            "demo-20261129\n", encoding="utf-8"
+        )
+        (self.record / "aidlc-state.md").write_text(
+            "\n".join(
+                [
+                    "# AI-DLC State Tracking",
+                    "## Project Information",
+                    "- **Scope**: express",
+                    "## Scope Configuration",
+                    "- **Depth**: Minimal",
+                    "## Stage Progress",
+                    "- [-] code-generation — EXECUTE",
+                    "## Current Status",
+                    "- **Lifecycle Phase**: CONSTRUCTION",
+                    "- **Current Stage**: code-generation",
+                    "- **Next Stage**: build-and-test",
+                    "- **Status**: Running",
+                    "",
+                ]
+            ),
+            encoding="utf-8",
+        )
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_all_adapter_json_files_valid(self) -> None:
+        json_files = list(ADAPTERS_DIR.rglob("*.json")) + list(ADAPTERS_DIR.rglob("*.kiro.hook"))
+        self.assertGreaterEqual(len(json_files), 9)
+        for jf in json_files:
+            data = json.loads(jf.read_text(encoding="utf-8"))
+            self.assertIsInstance(data, dict, f"Invalid JSON object in {jf}")
+        # Root .agents/hooks.json also valid
+        root_hooks = json.loads((REPO_ROOT / ".agents" / "hooks.json").read_text(encoding="utf-8"))
+        self.assertIn("aidlc-lite", root_hooks)
+
+    def test_session_resume_all_harnesses(self) -> None:
+        cases = [
+            ("antigravity", {"cwd": str(self.tmp), "workspacePaths": [str(self.tmp)]}),
+            ("claude", {"cwd": str(self.tmp), "source": "resume"}),
+            ("codex", {"cwd": str(self.tmp)}),
+            ("cursor", {"cwd": str(self.tmp), "hook_event_name": "sessionStart"}),
+            ("copilot", {"cwd": str(self.tmp)}),
+            ("kiro-ide", {"cwd": str(self.tmp)}),
+            ("kiro-cli", {"cwd": str(self.tmp)}),
+            ("opencode", {"cwd": str(self.tmp)}),
+        ]
+        for harness, payload in cases:
+            code, out, _ = invoke_hook(harness, "session-start", payload)
+            self.assertEqual(code, 0, f"{harness} failed session-start")
+            if harness == "antigravity":
+                msg = out["injectSteps"][0]["systemMessage"]["systemMessage"]
+            elif harness == "cursor":
+                msg = out["additional_context"]
+            else:
+                msg = out["additionalContext"]
+            self.assertIn("demo-20261129", msg, f"{harness} missing intent in resume context")
+            self.assertIn("code-generation", msg, f"{harness} missing stage in resume context")
+
+        audit_text = (self.record / "audit.md").read_text(encoding="utf-8")
+        self.assertIn("Event: SESSION_STARTED", audit_text)
+        self.assertIn("Event: SESSION_RESUMED", audit_text)
+
+    def test_audit_write_and_advisory_sensors(self) -> None:
+        req_dir = self.record / "inception" / "requirements-analysis"
+        req_dir.mkdir(parents=True)
+        req_file = req_dir / "requirements.md"
+        # Intentionally trigger sensors: no H1, TBD placeholder, unbalanced fence, no FR/NFR ID
+        req_file.write_text("## Overview\nTBD\n```mermaid\ngraph TD\nA-->B\n", encoding="utf-8")
+
+        code, out, _ = invoke_hook(
+            "claude",
+            "post-tool",
+            {"cwd": str(self.tmp), "tool_name": "Write", "tool_input": {"file_path": str(req_file)}},
+        )
+        self.assertEqual(code, 0)
+        ctx = out.get("additionalContext", "")
+        self.assertIn("missing top-level H1", ctx)
+        self.assertIn("unbalanced Markdown/Mermaid", ctx)
+        self.assertIn("unresolved placeholder", ctx)
+        self.assertIn("FR/NFR", ctx)
+
+        audit_text = (self.record / "audit.md").read_text(encoding="utf-8")
+        self.assertIn("Event: ARTIFACT_UPDATED", audit_text)
+
+        # Clean deliverable produces no sensor warnings
+        req_file.write_text("# Requirements\n\n## Functional Requirements\n- FR1: Health endpoint\n", encoding="utf-8")
+        code2, out2, _ = invoke_hook(
+            "antigravity",
+            "post-tool",
+            {
+                "cwd": str(self.tmp),
+                "toolCall": {"name": "write_file", "args": {"Path": str(req_file)}},
+            },
+        )
+        self.assertEqual(code2, 0)
+        self.assertEqual(out2, {})
+
+    def test_plan_approval_guard_advisory_and_strict(self) -> None:
+        src_file = self.tmp / "src" / "app.py"
+        # Advisory mode: warns, exits 0
+        code, out, _ = invoke_hook(
+            "antigravity",
+            "pre-tool",
+            {
+                "cwd": str(self.tmp),
+                "toolCall": {"name": "write_file", "args": {"Path": str(src_file)}},
+            },
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(out.get("decision"), "allow")
+        self.assertIn("Plan Approval required", out.get("reason", ""))
+
+        # Strict mode (Antigravity -> decision: deny, exit 0)
+        code_s, out_s, _ = invoke_hook(
+            "antigravity",
+            "pre-tool",
+            {
+                "cwd": str(self.tmp),
+                "toolCall": {"name": "write_file", "args": {"Path": str(src_file)}},
+            },
+            env_extra={"AIDLC_HOOK_MODE": "strict"},
+        )
+        self.assertEqual(code_s, 0)
+        self.assertEqual(out_s.get("decision"), "deny")
+
+        # Strict mode (Claude -> decision: block, exit 2)
+        code_c, out_c, _ = invoke_hook(
+            "claude",
+            "pre-tool",
+            {"cwd": str(self.tmp), "tool_name": "Write", "tool_input": {"file_path": str(src_file)}},
+            env_extra={"AIDLC_HOOK_MODE": "strict"},
+        )
+        self.assertEqual(code_c, 2)
+        self.assertEqual(out_c.get("decision"), "block")
+
+        # Strict mode (Cursor -> permission: deny, exit 2)
+        code_cur, out_cur, _ = invoke_hook(
+            "cursor",
+            "pre-tool",
+            {"cwd": str(self.tmp), "tool_name": "edit_file", "file_path": str(src_file)},
+            env_extra={"AIDLC_HOOK_MODE": "strict"},
+        )
+        self.assertEqual(code_cur, 2)
+        self.assertEqual(out_cur.get("permission"), "deny")
+
+        # Writing inside aidlc/ is ALWAYS allowed even in strict mode
+        plan_dir = self.record / "construction" / "code-generation"
+        plan_dir.mkdir(parents=True)
+        plan_file = plan_dir / "code-generation-plan.md"
+        code_ok, out_ok, _ = invoke_hook(
+            "claude",
+            "pre-tool",
+            {"cwd": str(self.tmp), "tool_name": "Write", "tool_input": {"file_path": str(plan_file)}},
+            env_extra={"AIDLC_HOOK_MODE": "strict"},
+        )
+        self.assertEqual(code_ok, 0)
+
+        # Once plan + Approve Plan exist, src edits are allowed in strict mode
+        plan_file.write_text("# Plan\n## Steps\n- Build app\n", encoding="utf-8")
+        (plan_dir / "code-generation-questions.md").write_text(
+            "## Plan Approval\n[Answer]: Approve Plan\n", encoding="utf-8"
+        )
+        code_pass, out_pass, _ = invoke_hook(
+            "claude",
+            "pre-tool",
+            {"cwd": str(self.tmp), "tool_name": "Write", "tool_input": {"file_path": str(src_file)}},
+            env_extra={"AIDLC_HOOK_MODE": "strict"},
+        )
+        self.assertEqual(code_pass, 0)
+        self.assertEqual(out_pass, {})
+
+    def test_safety_guard_and_override(self) -> None:
+        # Strict blocks destructive command
+        code, out, _ = invoke_hook(
+            "kiro-ide",
+            "pre-tool",
+            {"cwd": str(self.tmp), "toolName": "execute_bash", "toolInput": {"command": "rm -rf aidlc/"}},
+            env_extra={"AIDLC_HOOK_MODE": "strict"},
+        )
+        self.assertEqual(code, 2)
+        self.assertEqual(out.get("decision"), "block")
+
+        # Override allows it
+        code2, _, _ = invoke_hook(
+            "kiro-ide",
+            "pre-tool",
+            {"cwd": str(self.tmp), "toolName": "execute_bash", "toolInput": {"command": "rm -rf aidlc/"}},
+            env_extra={"AIDLC_HOOK_MODE": "strict", "AIDLC_ALLOW_DESTRUCTIVE": "1"},
+        )
+        self.assertEqual(code2, 0)
+
+    def test_checkpoint_and_off_mode(self) -> None:
+        code, _, _ = invoke_hook("claude", "pre-compact", {"cwd": str(self.tmp)})
+        self.assertEqual(code, 0)
+        self.assertTrue((self.record / ".aidlc-recovery.md").is_file())
+
+        code2, _, _ = invoke_hook("claude", "subagent-stop", {"cwd": str(self.tmp), "subagent_type": "aidlc-developer-agent"})
+        self.assertEqual(code2, 0)
+
+        code3, _, _ = invoke_hook("claude", "session-end", {"cwd": str(self.tmp), "reason": "exit"})
+        self.assertEqual(code3, 0)
+
+        audit = (self.record / "audit.md").read_text(encoding="utf-8")
+        self.assertIn("Event: SESSION_COMPACTED", audit)
+        self.assertIn("Event: SUBAGENT_COMPLETED", audit)
+        self.assertIn("Event: SESSION_ENDED", audit)
+
+        # Off mode produces no-op even on strict destructive command
+        code_off, out_off, _ = invoke_hook(
+            "claude",
+            "pre-tool",
+            {"cwd": str(self.tmp), "tool_name": "Bash", "tool_input": {"command": "git push --force"}},
+            env_extra={"AIDLC_HOOK_MODE": "off"},
+        )
+        self.assertEqual(code_off, 0)
+        self.assertEqual(out_off, {})
+
+    def test_enable_script_safe_merge_and_uninstall(self) -> None:
+        # Copy .agents/hooks into temp repo to test enable.py end-to-end safely
+        shutil.copytree(REPO_ROOT / ".agents" / "hooks", self.tmp / ".agents" / "hooks", dirs_exist_ok=True)
+        # Seed existing user hook in .claude/settings.json
+        claude_settings = self.tmp / ".claude" / "settings.json"
+        claude_settings.parent.mkdir(parents=True)
+        claude_settings.write_text(
+            json.dumps(
+                {
+                    "customKey": True,
+                    "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "echo user"}]}]},
+                }
+            ),
+            encoding="utf-8",
+        )
+        enabler = self.tmp / ".agents" / "hooks" / "enable.py"
+        res = subprocess.run([sys.executable, str(enabler), "all", "--mode", "strict"], capture_output=True, text=True, check=False)
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+        merged = json.loads(claude_settings.read_text(encoding="utf-8"))
+        self.assertTrue(merged["customKey"])
+        self.assertEqual(len(merged["hooks"]["PreToolUse"]), 2)
+        self.assertTrue((self.tmp / ".codex" / "hooks.json").is_file())
+        self.assertTrue((self.tmp / ".cursor" / "hooks.json").is_file())
+        self.assertTrue((self.tmp / ".github" / "hooks" / "aidlc.json").is_file())
+        self.assertTrue((self.tmp / ".kiro" / "hooks" / "aidlc-lite-pre-tool.json").is_file())
+        self.assertTrue((self.tmp / ".kiro" / "hooks" / "aidlc-lite.kiro.hook").is_file())
+        self.assertTrue((self.tmp / ".opencode" / "plugin" / "aidlc-lite.ts").is_file())
+
+        # Uninstall all preserves pre-existing user hook in .claude/settings.json
+        res_u = subprocess.run([sys.executable, str(enabler), "all", "--uninstall"], capture_output=True, text=True, check=False)
+        self.assertEqual(res_u.returncode, 0, res_u.stderr)
+        after = json.loads(claude_settings.read_text(encoding="utf-8"))
+        self.assertTrue(after["customKey"])
+        self.assertEqual(len(after["hooks"]["PreToolUse"]), 1)
+        self.assertIn("echo user", json.dumps(after["hooks"]["PreToolUse"]))
+        self.assertFalse((self.tmp / ".github" / "hooks" / "aidlc.json").exists())
+        self.assertFalse((self.tmp / ".opencode" / "plugin" / "aidlc-lite.ts").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -22,7 +22,7 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 
 | Flag / Command | Action |
 |---|---|
-| `--version` | Print `AI-DLC Lite v0.1.0 (AI-DLC v2.7.0 methodology, pure Markdown)` and stop. |
+| `--version` | Print `AI-DLC Lite v0.2.0 (AI-DLC v2.7.0 methodology — pure Markdown + optional Python 3 universal hooks)` and stop. |
 | `--help` | Print the command table, the 11 scopes from `.agents/workflows/scope-matrix.md`, and stop. |
 | `--doctor` | Run the **Workspace Doctor** check (Section 7 below) and stop. |
 | `--status` | Read `<record>/aidlc-state.md` and report active space, active intent, scope, depth, test strategy, completed/pending stages, and next step. Stop. |
@@ -185,4 +185,4 @@ When the user runs `/aidlc --doctor`, inspect and report a concise PASS/WARN tab
 4. Workflows complete: `.agents/workflows/scope-matrix.md`, 11 scopes, 8 protocols, 33 stages, 14 agents, 6 sensors, knowledge directory
 5. Layered memory present: `aidlc/spaces/<space>/memory/{org,team,project}.md` and 4 phase files
 6. Active intent state (if any): `<record>/aidlc-state.md` readable and consistent with `audit.md`
-7. Zero runtime dependency check: confirm no hooks or Bun tools are required.
+7. Universal hooks status: inspect `.agents/hooks/config.json` (report mode `off`/`advisory`/`strict` and which harness adapters are enabled; confirm zero Bun dependency).

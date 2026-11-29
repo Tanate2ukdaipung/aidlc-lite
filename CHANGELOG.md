@@ -2,6 +2,16 @@
 
 All notable changes to **AI-DLC Lite** are documented in this file.
 
+## [0.2.0] - 2026-11-29
+
+### Added
+- **Universal Cross-Harness Hooks (Python 3 stdlib only, zero Bun, zero pip packages)**:
+  - Single hook core at `.agents/hooks/aidlc_hook.py` with fail-open error handling and 3 modes (`off`, `advisory` default, `strict` opt-in via `AIDLC_HOOK_MODE` or `.agents/hooks/config.json`).
+  - 6 Lite hooks replacing v2.7.0's 17 Bun hooks: `session-resume`, `audit-write`, `advisory-sensors`, `plan-approval-guard`, `safety-guard`, and `checkpoint`.
+  - Ready-to-use adapters for **8 industry harnesses** under `.agents/hooks/adapters/`: Antigravity / Gemini CLI (`.agents/hooks.json`, enabled by default), Claude Code (`.claude/settings.json`), OpenAI Codex (`.codex/hooks.json`), Cursor (`.cursor/hooks.json`), GitHub Copilot (`.github/hooks/aidlc.json`), Kiro IDE (`.kiro/hooks/aidlc-lite-*.json`), Kiro CLI (`.kiro/hooks/aidlc-lite.kiro.hook`), and OpenCode (`.opencode/plugin/aidlc-lite.ts`).
+  - Safe opt-in activator/uninstaller at `.agents/hooks/enable.py` that merges cleanly without clobbering existing user hooks or touching `~/.kiro` / `~/.zshenv`.
+  - Full unit test suite at `.agents/hooks/tests/test_hooks.py` covering all 8 harnesses, 6 hooks, advisory/strict/off modes, and safe merge/uninstall.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added

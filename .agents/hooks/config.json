@@ -1,0 +1,12 @@
+{
+  "version": "0.2.0",
+  "mode": "advisory",
+  "hooks": {
+    "session-resume": true,
+    "audit-write": true,
+    "advisory-sensors": true,
+    "plan-approval-guard": true,
+    "safety-guard": true,
+    "checkpoint": true
+  }
+}

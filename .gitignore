@@ -22,9 +22,10 @@ dist-ssr
 *.sln
 *.sw?
 
-# AI-DLC Lite — per-user session cursors (ignored to avoid merge conflicts across teammates)
+# AI-DLC Lite — per-user session cursors & recovery scratch (ignored to avoid merge conflicts)
 aidlc/active-space
 aidlc/spaces/*/intents/active-intent
+aidlc/spaces/*/intents/*/.aidlc-*
 aidlc/diagnostics/
 
 # Committed (NOT ignored):

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "hooks": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "bash": "python3 .agents/hooks/aidlc_hook.py --harness copilot --event session-start",
+        "powershell": "python .agents/hooks/aidlc_hook.py --harness copilot --event session-start",
+        "timeoutSec": 15
+      }
+    ],
+    "PreToolUse": [
+      {
+        "type": "command",
+        "bash": "python3 .agents/hooks/aidlc_hook.py --harness copilot --event pre-tool",
+        "powershell": "python .agents/hooks/aidlc_hook.py --harness copilot --event pre-tool",
+        "timeoutSec": 15
+      }
+    ],
+    "PostToolUse": [
+      {
+        "type": "command",
+        "bash": "python3 .agents/hooks/aidlc_hook.py --harness copilot --event post-tool",
+        "powershell": "python .agents/hooks/aidlc_hook.py --harness copilot --event post-tool",
+        "timeoutSec": 15
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "bash": "python3 .agents/hooks/aidlc_hook.py --harness copilot --event session-end",
+        "powershell": "python .agents/hooks/aidlc_hook.py --harness copilot --event session-end",
+        "timeoutSec": 15
+      }
+    ]
+  }
+}

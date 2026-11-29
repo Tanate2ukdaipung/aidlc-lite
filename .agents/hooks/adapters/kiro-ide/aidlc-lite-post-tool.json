@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "aidlc-lite-post-tool",
+      "trigger": "PostToolUse",
+      "description": "Auto-logs artifact updates to audit.md and runs fast advisory structural sensors.",
+      "action": {
+        "type": "command",
+        "command": "python3 .agents/hooks/aidlc_hook.py --harness kiro-ide --event post-tool"
+      }
+    }
+  ]
+}

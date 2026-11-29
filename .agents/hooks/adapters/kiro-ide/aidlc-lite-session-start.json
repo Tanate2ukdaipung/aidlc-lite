@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "aidlc-lite-session-start",
+      "trigger": "SessionStart",
+      "description": "Injects active AI-DLC Lite workflow resume context and logs session start.",
+      "action": {
+        "type": "command",
+        "command": "python3 .agents/hooks/aidlc_hook.py --harness kiro-ide --event session-start"
+      }
+    }
+  ]
+}

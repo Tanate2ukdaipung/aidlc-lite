@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "aidlc-lite-subagent-stop",
+      "trigger": "SubagentStop",
+      "description": "Logs subagent completion checkpoints to audit.md.",
+      "action": {
+        "type": "command",
+        "command": "python3 .agents/hooks/aidlc_hook.py --harness kiro-ide --event subagent-stop"
+      }
+    }
+  ]
+}

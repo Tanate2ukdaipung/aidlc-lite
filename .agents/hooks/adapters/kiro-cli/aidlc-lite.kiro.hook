@@ -1,0 +1,29 @@
+{
+  "name": "aidlc-lite-hooks",
+  "version": "0.2.0",
+  "description": "AI-DLC Lite universal Python 3 hooks for Kiro CLI (advisory default, strict opt-in).",
+  "hooks": {
+    "agentSpawn": [
+      {
+        "command": "python3 .agents/hooks/aidlc_hook.py --harness kiro-cli --event session-start"
+      }
+    ],
+    "preToolUse": [
+      {
+        "matcher": "fs_write|str_replace|execute_bash",
+        "command": "python3 .agents/hooks/aidlc_hook.py --harness kiro-cli --event pre-tool"
+      }
+    ],
+    "postToolUse": [
+      {
+        "matcher": "fs_write|str_replace",
+        "command": "python3 .agents/hooks/aidlc_hook.py --harness kiro-cli --event post-tool"
+      }
+    ],
+    "stop": [
+      {
+        "command": "python3 .agents/hooks/aidlc_hook.py --harness kiro-cli --event session-end"
+      }
+    ]
+  }
+}

@@ -1,0 +1,766 @@
+#!/usr/bin/env python3
+"""
+AI-DLC Lite v0.2.0 — Universal Cross-Harness Hook Core (Python 3 stdlib only).
+
+Zero external dependencies (no Bun, no pip packages, no jq).
+Supports 8 industry agent harnesses:
+  antigravity, claude, codex, cursor, copilot, kiro-ide, kiro-cli, opencode
+
+Modes (via AIDLC_HOOK_MODE env var or .agents/hooks/config.json):
+  - off      : no-op (pure v0.1.0 Markdown behavior)
+  - advisory : (default) log audit events, inject resume context, warn on guard violations
+  - strict   : enforce blocking guards (plan-approval-guard, safety-guard)
+
+Always fails open on malformed input or unexpected runtime errors so a hook
+never locks out or breaks the user's workflow.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import json
+import os
+import re
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+VALID_MODES = {"off", "advisory", "strict"}
+VALID_HARNESSES = {
+    "auto",
+    "antigravity",
+    "claude",
+    "codex",
+    "cursor",
+    "copilot",
+    "kiro-ide",
+    "kiro-cli",
+    "opencode",
+}
+VALID_EVENTS = {
+    "session-start",
+    "pre-tool",
+    "post-tool",
+    "pre-compact",
+    "subagent-stop",
+    "session-end",
+}
+
+WRITE_TOOL_PATTERNS = (
+    "write",
+    "edit",
+    "patch",
+    "replace",
+    "create_file",
+    "fs_write",
+    "str_replace",
+    "multiedit",
+    "notebookedit",
+)
+SHELL_TOOL_PATTERNS = (
+    "bash",
+    "shell",
+    "run_command",
+    "run_shell",
+    "terminal",
+    "execute",
+    "exec",
+)
+
+DESTRUCTIVE_CMD_PATTERNS: Tuple[Tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(r"(?:^|[;&|]\s*)rm\s+-[a-zA-Z]*[rf][a-zA-Z]*\s+[^\n]*\b(?:aidlc|\.agents)(?:/|\b)"),
+        "Destructive deletion of AI-DLC workspace files (`aidlc/` or `.agents/`).",
+    ),
+    (
+        re.compile(r"\bgit\s+push\b[^\n]*(?:--force\b|-f\b|--force-with-lease\b)"),
+        "Force-pushing git history (`git push --force`).",
+    ),
+    (
+        re.compile(r"\bgit\s+reset\s+--hard\b"),
+        "Destructive `git reset --hard` that discards uncommitted work.",
+    ),
+    (
+        re.compile(r"\bgit\s+clean\s+-[a-zA-Z]*f"),
+        "Destructive `git clean -f` that removes untracked files.",
+    ),
+)
+
+TRACEABLE_DELIVERABLES = {
+    "requirements.md": (r"\b(?:FR|NFR)\d+", "FR/NFR requirement IDs (e.g., FR1, NFR1)"),
+    "stories.md": (r"\b(?:US|AC)[-_]?\d+", "User story / acceptance criteria IDs (e.g., US-01, AC-1)"),
+    "unit-of-work.md": (r"\bUNIT[-_]?\d+", "Unit identifiers (e.g., UNIT-01)"),
+}
+
+
+def utc_now_iso() -> str:
+    return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def read_stdin_json() -> Dict[str, Any]:
+    try:
+        if sys.stdin is None or sys.stdin.isatty():
+            return {}
+        raw = sys.stdin.read()
+        if not raw or not raw.strip():
+            return {}
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else {}
+    except Exception:
+        return {}
+
+
+def resolve_workspace_root(payload: Dict[str, Any]) -> Path:
+    candidates: List[str] = []
+
+    for key in ("cwd", "project_dir", "projectDir", "workspaceRoot", "workspace_root"):
+        val = payload.get(key)
+        if isinstance(val, str) and val.strip():
+            candidates.append(val.strip())
+
+    for list_key in ("workspacePaths", "workspace_roots", "workspaceRoots"):
+        vals = payload.get(list_key)
+        if isinstance(vals, list) and vals and isinstance(vals[0], str):
+            candidates.append(vals[0].strip())
+
+    for env_key in (
+        "AIDLC_WORKSPACE_ROOT",
+        "CLAUDE_PROJECT_DIR",
+        "KIRO_PROJECT_DIR",
+        "CURSOR_PROJECT_DIR",
+        "CODEX_PROJECT_DIR",
+    ):
+        val = os.environ.get(env_key)
+        if val and val.strip():
+            candidates.append(val.strip())
+
+    # Script's own repo root: <repo>/.agents/hooks/aidlc_hook.py -> <repo>
+    script_repo = Path(__file__).resolve().parents[2]
+    candidates.append(str(script_repo))
+    candidates.append(os.getcwd())
+
+    for cand in candidates:
+        p = Path(cand).expanduser()
+        if not p.exists():
+            continue
+        p = p.resolve()
+        # Walk up if invoked from .agents/ or a subdirectory
+        for cur in (p, *p.parents):
+            if (cur / ".agents").is_dir() or (cur / "aidlc").is_dir():
+                return cur
+    return script_repo
+
+
+def load_config(root: Path) -> Tuple[str, Dict[str, bool]]:
+    cfg_path = root / ".agents" / "hooks" / "config.json"
+    mode = "advisory"
+    hooks: Dict[str, bool] = {
+        "session-resume": True,
+        "audit-write": True,
+        "advisory-sensors": True,
+        "plan-approval-guard": True,
+        "safety-guard": True,
+        "checkpoint": True,
+    }
+    if cfg_path.is_file():
+        try:
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                cfg_mode = str(data.get("mode", mode)).lower().strip()
+                if cfg_mode in VALID_MODES:
+                    mode = cfg_mode
+                cfg_hooks = data.get("hooks")
+                if isinstance(cfg_hooks, dict):
+                    for k, v in cfg_hooks.items():
+                        hooks[str(k)] = bool(v)
+        except Exception:
+            pass
+
+    env_mode = os.environ.get("AIDLC_HOOK_MODE", "").lower().strip()
+    if env_mode in VALID_MODES:
+        mode = env_mode
+
+    disabled_raw = os.environ.get("AIDLC_DISABLE_HOOKS", "")
+    for name in disabled_raw.split(","):
+        cleaned = name.strip()
+        if cleaned:
+            hooks[cleaned] = False
+
+    return mode, hooks
+
+
+def detect_harness(harness: str, payload: Dict[str, Any]) -> str:
+    if harness != "auto":
+        return harness
+    if "toolCall" in payload or "conversationId" in payload or "workspacePaths" in payload:
+        return "antigravity"
+    if "hook_event_name" in payload and payload.get("hook_event_name") in (
+        "sessionStart",
+        "sessionEnd",
+        "preToolUse",
+        "postToolUse",
+        "preCompact",
+    ):
+        return "cursor"
+    if "toolName" in payload or "toolInput" in payload:
+        return "kiro-ide"
+    if "tool" in payload and "args" in payload:
+        return "opencode"
+    return "claude"
+
+
+def normalize_tool_payload(payload: Dict[str, Any]) -> Tuple[str, str, str]:
+    """Return (tool_name_lower, target_file_path, shell_command)."""
+    tool_name = ""
+    args: Dict[str, Any] = {}
+
+    if isinstance(payload.get("toolCall"), dict):
+        tc = payload["toolCall"]
+        tool_name = str(tc.get("name", ""))
+        if isinstance(tc.get("args"), dict):
+            args = tc["args"]
+    else:
+        tool_name = str(
+            payload.get("tool_name")
+            or payload.get("toolName")
+            or payload.get("tool")
+            or ""
+        )
+        for ak in ("tool_input", "toolInput", "args", "input", "parameters"):
+            val = payload.get(ak)
+            if isinstance(val, dict):
+                args = val
+                break
+
+    # Extract file path across harness conventions
+    file_path = ""
+    for pk in (
+        "Path",
+        "TargetFile",
+        "file_path",
+        "filePath",
+        "path",
+        "target_file",
+        "filename",
+    ):
+        val = args.get(pk) or payload.get(pk)
+        if isinstance(val, str) and val.strip():
+            file_path = val.strip()
+            break
+
+    # Extract shell command across harness conventions
+    command = ""
+    for ck in ("CommandLine", "command", "cmd", "script", "bash"):
+        val = args.get(ck) or payload.get(ck)
+        if isinstance(val, str) and val.strip():
+            command = val.strip()
+            break
+
+    return tool_name.lower().strip(), file_path, command
+
+
+def is_write_tool(tool_name: str, file_path: str) -> bool:
+    if any(p in tool_name for p in WRITE_TOOL_PATTERNS):
+        return True
+    return bool(file_path) and not is_shell_tool(tool_name, "")
+
+
+def is_shell_tool(tool_name: str, command: str) -> bool:
+    if any(p in tool_name for p in SHELL_TOOL_PATTERNS):
+        return True
+    return bool(command) and not tool_name
+
+
+def resolve_active_record(root: Path) -> Tuple[str, Optional[str], Optional[Path]]:
+    space = "default"
+    active_space_file = root / "aidlc" / "active-space"
+    if active_space_file.is_file():
+        try:
+            text = active_space_file.read_text(encoding="utf-8").strip()
+            if text:
+                space = text.splitlines()[0].strip()
+        except Exception:
+            pass
+
+    active_intent_file = root / "aidlc" / "spaces" / space / "intents" / "active-intent"
+    if not active_intent_file.is_file():
+        return space, None, None
+    try:
+        intent = active_intent_file.read_text(encoding="utf-8").strip()
+        if not intent:
+            return space, None, None
+        intent = intent.splitlines()[0].strip()
+        record_dir = root / "aidlc" / "spaces" / space / "intents" / intent
+        if record_dir.is_dir():
+            return space, intent, record_dir
+    except Exception:
+        pass
+    return space, None, None
+
+
+def parse_state_fields(state_path: Path) -> Dict[str, str]:
+    fields: Dict[str, str] = {}
+    if not state_path.is_file():
+        return fields
+    try:
+        content = state_path.read_text(encoding="utf-8")
+    except Exception:
+        return fields
+
+    for m in re.finditer(r"^\s*-\s+\*\*([^*]+)\*\*:\s*(.+?)\s*$", content, re.MULTILINE):
+        fields[m.group(1).strip()] = m.group(2).strip()
+
+    # Check active stage checkboxes
+    active_stages = re.findall(r"^\s*-\s+\[-\]\s+([a-z0-9-]+)", content, re.MULTILINE)
+    if active_stages:
+        fields["_active_checkbox_stage"] = active_stages[0]
+    awaiting = re.findall(r"^\s*-\s+\[\?\]\s+([a-z0-9-]+)", content, re.MULTILINE)
+    if awaiting:
+        fields["_awaiting_gate_stage"] = awaiting[0]
+    return fields
+
+
+def append_audit_event(record_dir: Path, event: str, extra_fields: Dict[str, str]) -> None:
+    audit_path = record_dir / "audit.md"
+    lines = [
+        "---",
+        f"Timestamp: {utc_now_iso()}",
+        f"Event: {event}",
+    ]
+    for k, v in extra_fields.items():
+        if v:
+            single_line = " ".join(str(v).splitlines()).strip()
+            lines.append(f"{k}: {single_line}")
+    block = "\n".join(lines) + "\n"
+    try:
+        audit_path.parent.mkdir(parents=True, exist_ok=True)
+        with audit_path.open("a", encoding="utf-8") as fh:
+            if audit_path.stat().st_size > 0:
+                fh.write("\n")
+            fh.write(block)
+    except Exception:
+        pass
+
+
+def to_rel_path(root: Path, raw_path: str) -> Optional[Path]:
+    if not raw_path:
+        return None
+    try:
+        p = Path(raw_path).expanduser()
+        if not p.is_absolute():
+            p = (root / p).resolve()
+        else:
+            p = p.resolve()
+        return p.relative_to(root.resolve())
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------------------
+# Hook Implementations (6 Lite Hooks)
+# ---------------------------------------------------------------------------
+
+
+def hook_session_resume(root: Path, payload: Dict[str, Any]) -> Optional[str]:
+    space, intent, record_dir = resolve_active_record(root)
+    if not record_dir or not intent:
+        return None
+
+    state_path = record_dir / "aidlc-state.md"
+    if not state_path.is_file():
+        return None
+
+    fields = parse_state_fields(state_path)
+    status = fields.get("Status", "Running")
+    scope = fields.get("Scope", "unknown")
+    phase = fields.get("Lifecycle Phase", "unknown")
+    stage = fields.get("Current Stage") or fields.get("_active_checkbox_stage") or "unknown"
+    next_stage = fields.get("Next Stage", "none")
+    depth = fields.get("Depth", "Standard")
+
+    source = str(payload.get("source") or "startup").lower()
+    event_name = "SESSION_RESUMED" if source == "resume" else "SESSION_STARTED"
+    append_audit_event(
+        record_dir,
+        event_name,
+        {"Source": source, "Space": space, "Intent": intent, "Current Stage": stage},
+    )
+
+    recovery_note = ""
+    recovery_file = record_dir / ".aidlc-recovery.md"
+    if recovery_file.is_file():
+        recovery_note = f" Recovery breadcrumb found at `{recovery_file.relative_to(root)}`."
+
+    return (
+        f"AI-DLC Lite active workflow detected (`space={space}`, `intent={intent}`): "
+        f"Scope={scope}, Depth={depth}, Phase={phase}, Current Stage={stage}, "
+        f"Next={next_stage}, Status={status}. "
+        f"State: `aidlc/spaces/{space}/intents/{intent}/aidlc-state.md`.{recovery_note}"
+    )
+
+
+def hook_audit_and_sensors(
+    root: Path,
+    file_path: str,
+    run_audit: bool,
+    run_sensors: bool,
+) -> List[str]:
+    advisories: List[str] = []
+    rel = to_rel_path(root, file_path)
+    if rel is None:
+        return advisories
+
+    parts = rel.parts
+    # Match aidlc/spaces/<space>/intents/<intent>/...
+    if len(parts) < 6 or parts[0] != "aidlc" or parts[1] != "spaces" or parts[3] != "intents":
+        return advisories
+
+    space, intent = parts[2], parts[4]
+    leaf = parts[-1]
+    record_dir = root / "aidlc" / "spaces" / space / "intents" / intent
+    if not record_dir.is_dir():
+        return advisories
+
+    # Ignore audit log and internal scratch breadcrumbs
+    if leaf == "audit.md" or leaf.startswith(".aidlc-"):
+        return advisories
+
+    if run_audit:
+        append_audit_event(
+            record_dir,
+            "ARTIFACT_UPDATED",
+            {"Path": rel.as_posix(), "Space": space, "Intent": intent},
+        )
+
+    if not run_sensors:
+        return advisories
+
+    # Advisory structural sensors only for Markdown stage deliverables
+    if not leaf.endswith(".md") or leaf in ("aidlc-state.md", "memory.md", "review.md", "project-description.md"):
+        return advisories
+    if leaf.endswith("-questions.md"):
+        return advisories
+
+    full_path = root / rel
+    if not full_path.is_file():
+        return advisories
+    try:
+        text = full_path.read_text(encoding="utf-8")
+    except Exception:
+        return advisories
+
+    issues: List[str] = []
+    if not re.search(r"^#\s+\S", text, re.MULTILINE):
+        issues.append("missing top-level H1 heading (`# ...`)")
+    if not re.search(r"^##\s+\S", text, re.MULTILINE):
+        issues.append("missing H2 section headings (`## ...`)")
+
+    # Check unbalanced code/Mermaid fences
+    fence_lines = re.findall(r"^\s*`{3,}", text, re.MULTILINE)
+    if len(fence_lines) % 2 != 0:
+        issues.append("unbalanced Markdown/Mermaid code fence (```)")
+
+    # Check unresolved placeholders outside HTML comments
+    stripped = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    placeholders = re.findall(r"\b(?:TBD|TODO)\b|\[fill in\]", stripped)
+    if placeholders:
+        issues.append(f"{len(placeholders)} unresolved placeholder(s) (TBD/TODO/[fill in])")
+
+    # Check traceability IDs on core traceable deliverables
+    if leaf in TRACEABLE_DELIVERABLES:
+        pattern, desc = TRACEABLE_DELIVERABLES[leaf]
+        if not re.search(pattern, stripped):
+            issues.append(f"no {desc} found")
+
+    if issues:
+        advisories.append(
+            f"[AI-DLC Lite advisory sensor] `{rel.as_posix()}`: " + "; ".join(issues) + "."
+        )
+    return advisories
+
+
+def is_code_generation_active(state_fields: Dict[str, str]) -> bool:
+    cur = state_fields.get("Current Stage", "").lower()
+    chk = state_fields.get("_active_checkbox_stage", "").lower()
+    return cur == "code-generation" or chk == "code-generation"
+
+
+def has_approved_code_gen_plan(record_dir: Path) -> bool:
+    construction_dir = record_dir / "construction"
+    if not construction_dir.is_dir():
+        return False
+
+    plan_files = list(construction_dir.rglob("code-generation-plan.md"))
+    if not plan_files:
+        return False
+
+    for qfile in construction_dir.rglob("code-generation-questions.md"):
+        try:
+            content = qfile.read_text(encoding="utf-8")
+            if re.search(r"\[Answer\]\s*:\s*Approve\s+Plan\b", content, re.IGNORECASE):
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def hook_plan_approval_guard(root: Path, file_path: str) -> Optional[str]:
+    if not file_path:
+        return None
+    rel = to_rel_path(root, file_path)
+    if rel is None:
+        return None
+
+    # Always allow writing workflow records, rules, skills, or docs under aidlc/ and .agents/
+    if rel.parts and rel.parts[0] in ("aidlc", ".agents"):
+        return None
+
+    _, _, record_dir = resolve_active_record(root)
+    if not record_dir:
+        return None
+    state_fields = parse_state_fields(record_dir / "aidlc-state.md")
+    if not is_code_generation_active(state_fields):
+        return None
+
+    if has_approved_code_gen_plan(record_dir):
+        return None
+
+    return (
+        f"Code Generation Plan Approval required before editing `{rel.as_posix()}`. "
+        f"Write `code-generation-plan.md` and record `[Answer]: Approve Plan` in "
+        f"`code-generation-questions.md` after explicit user approval."
+    )
+
+
+def hook_safety_guard(command: str) -> Optional[str]:
+    if not command or os.environ.get("AIDLC_ALLOW_DESTRUCTIVE") == "1":
+        return None
+    for pattern, reason in DESTRUCTIVE_CMD_PATTERNS:
+        if pattern.search(command):
+            return (
+                f"Safety guard triggered: {reason} "
+                f"Confirm with the user or set AIDLC_ALLOW_DESTRUCTIVE=1 if intentional."
+            )
+    return None
+
+
+def hook_checkpoint(root: Path, event: str, payload: Dict[str, Any]) -> None:
+    space, intent, record_dir = resolve_active_record(root)
+    if not record_dir or not intent:
+        return
+    fields = parse_state_fields(record_dir / "aidlc-state.md")
+    stage = fields.get("Current Stage") or fields.get("_active_checkbox_stage") or "unknown"
+    phase = fields.get("Lifecycle Phase", "unknown")
+    status = fields.get("Status", "Running")
+
+    if event == "pre-compact":
+        append_audit_event(
+            record_dir,
+            "SESSION_COMPACTED",
+            {"Current Stage": stage, "Phase": phase, "Status": status},
+        )
+        recovery_path = record_dir / ".aidlc-recovery.md"
+        try:
+            recovery_path.write_text(
+                "\n".join(
+                    [
+                        "# AI-DLC Lite Recovery Breadcrumb",
+                        f"- **Saved At**: {utc_now_iso()}",
+                        f"- **Space**: {space}",
+                        f"- **Intent**: {intent}",
+                        f"- **Phase**: {phase}",
+                        f"- **Current Stage**: {stage}",
+                        f"- **Status**: {status}",
+                        "",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
+    elif event == "subagent-stop":
+        agent = str(
+            payload.get("subagent_type")
+            or payload.get("agent_name")
+            or payload.get("agentName")
+            or "subagent"
+        )
+        append_audit_event(
+            record_dir,
+            "SUBAGENT_COMPLETED",
+            {"Agent": agent, "Current Stage": stage},
+        )
+    elif event == "session-end":
+        reason = str(payload.get("reason") or "session_end")
+        append_audit_event(
+            record_dir,
+            "SESSION_ENDED",
+            {"Reason": reason, "Current Stage": stage},
+        )
+
+
+# ---------------------------------------------------------------------------
+# Harness-Specific Output Formatting
+# ---------------------------------------------------------------------------
+
+
+def emit_json(obj: Dict[str, Any]) -> None:
+    sys.stdout.write(json.dumps(obj) + "\n")
+    sys.stdout.flush()
+
+
+def format_and_exit(
+    harness: str,
+    event: str,
+    *,
+    block_reason: Optional[str] = None,
+    advisory: Optional[str] = None,
+    context: Optional[str] = None,
+) -> int:
+    if event == "session-start":
+        if not context:
+            emit_json({})
+            return 0
+        if harness == "antigravity":
+            emit_json({"injectSteps": [{"systemMessage": {"systemMessage": context}}]})
+        elif harness == "cursor":
+            emit_json({"additional_context": context})
+        else:
+            emit_json({"additionalContext": context})
+        return 0
+
+    if event == "pre-tool":
+        if block_reason:
+            if harness == "antigravity":
+                emit_json({"decision": "deny", "reason": block_reason})
+                return 0
+            if harness == "cursor":
+                emit_json(
+                    {
+                        "permission": "deny",
+                        "user_message": block_reason,
+                        "agent_message": block_reason,
+                    }
+                )
+                sys.stderr.write(block_reason + "\n")
+                return 2
+            emit_json({"decision": "block", "reason": block_reason})
+            sys.stderr.write(block_reason + "\n")
+            return 2
+
+        if advisory:
+            if harness == "antigravity":
+                emit_json({"decision": "allow", "reason": advisory})
+            elif harness == "cursor":
+                emit_json({"permission": "allow", "agent_message": advisory})
+            else:
+                emit_json({"additionalContext": advisory})
+            return 0
+
+        if harness == "antigravity":
+            emit_json({"decision": "allow"})
+        elif harness == "cursor":
+            emit_json({"permission": "allow"})
+        else:
+            emit_json({})
+        return 0
+
+    # post-tool, pre-compact, subagent-stop, session-end
+    if harness == "antigravity":
+        if advisory:
+            sys.stderr.write(advisory + "\n")
+        emit_json({})
+        return 0
+
+    if advisory:
+        if harness == "cursor":
+            emit_json({"agent_message": advisory})
+        else:
+            emit_json({"additionalContext": advisory})
+        return 0
+
+    emit_json({})
+    return 0
+
+
+def run(harness_arg: str, event: str, payload: Dict[str, Any]) -> int:
+    harness = detect_harness(harness_arg, payload)
+    root = resolve_workspace_root(payload)
+    mode, enabled = load_config(root)
+
+    if mode == "off":
+        return format_and_exit(harness, event)
+
+    if event == "session-start":
+        ctx = hook_session_resume(root, payload) if enabled.get("session-resume", True) else None
+        return format_and_exit(harness, event, context=ctx)
+
+    if event == "pre-tool":
+        tool_name, file_path, command = normalize_tool_payload(payload)
+        warnings: List[str] = []
+
+        if enabled.get("safety-guard", True) and is_shell_tool(tool_name, command):
+            w = hook_safety_guard(command)
+            if w:
+                warnings.append(w)
+
+        if enabled.get("plan-approval-guard", True) and is_write_tool(tool_name, file_path):
+            w = hook_plan_approval_guard(root, file_path)
+            if w:
+                warnings.append(w)
+
+        if warnings:
+            msg = " ".join(warnings)
+            if mode == "strict":
+                return format_and_exit(harness, event, block_reason=msg)
+            return format_and_exit(harness, event, advisory=f"[AI-DLC Lite advisory] {msg}")
+        return format_and_exit(harness, event)
+
+    if event == "post-tool":
+        tool_name, file_path, _ = normalize_tool_payload(payload)
+        if is_write_tool(tool_name, file_path):
+            advisories = hook_audit_and_sensors(
+                root,
+                file_path,
+                run_audit=enabled.get("audit-write", True),
+                run_sensors=enabled.get("advisory-sensors", True),
+            )
+            if advisories:
+                return format_and_exit(harness, event, advisory=" ".join(advisories))
+        return format_and_exit(harness, event)
+
+    if event in ("pre-compact", "subagent-stop", "session-end"):
+        if enabled.get("checkpoint", True):
+            hook_checkpoint(root, event, payload)
+        return format_and_exit(harness, event)
+
+    return format_and_exit(harness, event)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="AI-DLC Lite universal hook runner")
+    parser.add_argument(
+        "--harness",
+        default="auto",
+        choices=sorted(VALID_HARNESSES),
+        help="Target agent harness (default: auto)",
+    )
+    parser.add_argument(
+        "--event",
+        required=True,
+        choices=sorted(VALID_EVENTS),
+        help="Canonical lifecycle event",
+    )
+    args = parser.parse_args(argv)
+    try:
+        payload = read_stdin_json()
+        return run(args.harness, args.event, payload)
+    except Exception:
+        # Fail open so hooks never trap or block the user on unexpected errors.
+        emit_json({"decision": "allow"} if args.harness == "antigravity" and args.event == "pre-tool" else {})
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
