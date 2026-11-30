@@ -1,10 +1,11 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "mode": "advisory",
   "hooks": {
     "session-resume": true,
     "audit-write": true,
     "advisory-sensors": true,
+    "gate-readiness": true,
     "plan-approval-guard": true,
     "safety-guard": true,
     "checkpoint": true

@@ -356,6 +356,104 @@ class TestAidlcLiteHooks(unittest.TestCase):
         self.assertNotIn("old-stale-entry", txt4)
         self.assertIn("aidlc/diagnostics/", txt4)
 
+    def test_gate_readiness_detects_missing_produces_and_strategy_filter(self) -> None:
+        shutil.copytree(REPO_ROOT / ".agents" / "workflows" / "stages", self.tmp / ".agents" / "workflows" / "stages")
+        state_file = self.record / "aidlc-state.md"
+
+        # 1. intent-capture missing stakeholder-map.md -> advisory warns, strict blocks
+        ic_dir = self.record / "ideation" / "intent-capture"
+        ic_dir.mkdir(parents=True)
+        (ic_dir / "intent-statement.md").write_text("# Intent\n## Summary\nDemo\n", encoding="utf-8")
+        (ic_dir / "intent-capture-questions.md").write_text("# Questions\n", encoding="utf-8")
+
+        payload_ic = {
+            "cwd": str(self.tmp),
+            "toolCall": {
+                "name": "edit_file",
+                "args": {"Path": str(state_file), "Replacement": "- [?] intent-capture — EXECUTE"},
+            },
+        }
+        code_adv, out_adv, _ = invoke_hook("antigravity", "pre-tool", payload_ic)
+        self.assertEqual(code_adv, 0)
+        self.assertEqual(out_adv.get("decision"), "allow")
+        self.assertIn("stakeholder-map.md", out_adv.get("reason", ""))
+
+        code_str, out_str, _ = invoke_hook(
+            "antigravity", "pre-tool", payload_ic, env_extra={"AIDLC_HOOK_MODE": "strict"}
+        )
+        self.assertEqual(code_str, 0)
+        self.assertEqual(out_str.get("decision"), "deny")
+        self.assertIn("stakeholder-map.md", out_str.get("reason", ""))
+
+        # Once stakeholder-map.md exists, strict allows [?]
+        (ic_dir / "stakeholder-map.md").write_text("# Stakeholders\n## Roles\n- Dev\n", encoding="utf-8")
+        code_ok, out_ok, _ = invoke_hook(
+            "antigravity", "pre-tool", payload_ic, env_extra={"AIDLC_HOOK_MODE": "strict"}
+        )
+        self.assertEqual(code_ok, 0)
+        self.assertEqual(out_ok.get("decision"), "allow")
+
+        # 2. build-and-test with Test Strategy: Minimal -> requires 4 core files, NOT performance/security/integration
+        state_file.write_text(
+            state_file.read_text(encoding="utf-8") + "\n- **Test Strategy**: Minimal\n",
+            encoding="utf-8",
+        )
+        bt_dir = self.record / "construction" / "build-and-test"
+        bt_dir.mkdir(parents=True)
+        (bt_dir / "test-results.md").write_text("# Results\n## Summary\nPASS\n", encoding="utf-8")
+        (bt_dir / "cross-unit-traceability.md").write_text("# Trace\n## Matrix\nOK\n", encoding="utf-8")
+
+        payload_bt = {
+            "cwd": str(self.tmp),
+            "tool_name": "Edit",
+            "tool_input": {"file_path": str(state_file), "new_string": "- [?] build-and-test — EXECUTE"},
+        }
+        code_bt1, out_bt1, _ = invoke_hook(
+            "claude", "pre-tool", payload_bt, env_extra={"AIDLC_HOOK_MODE": "strict"}
+        )
+        self.assertEqual(code_bt1, 2)
+        self.assertIn("build-instructions.md", out_bt1.get("reason", ""))
+        self.assertIn("build-and-test-summary.md", out_bt1.get("reason", ""))
+        self.assertNotIn("performance-test-instructions.md", out_bt1.get("reason", ""))
+
+        # Add the 2 missing Minimal deliverables -> strict now passes without performance/security files
+        (bt_dir / "build-instructions.md").write_text("# Build\n## Steps\nrun\n", encoding="utf-8")
+        (bt_dir / "build-and-test-summary.md").write_text("# Summary\n## Readiness\nPASS\n", encoding="utf-8")
+        code_bt2, out_bt2, _ = invoke_hook(
+            "claude", "pre-tool", payload_bt, env_extra={"AIDLC_HOOK_MODE": "strict"}
+        )
+        self.assertEqual(code_bt2, 0)
+        self.assertEqual(out_bt2, {})
+
+    def test_traceability_json_sensor_validation(self) -> None:
+        cg_dir = self.record / "construction" / "code-generation"
+        cg_dir.mkdir(parents=True)
+        trace = cg_dir / "traceability.json"
+
+        # Broken target path triggers advisory sensor
+        trace.write_text(
+            json.dumps({"stage": "code-generation", "entries": [{"id": "FR1", "target": "src/missing.py", "status": "OK"}]}),
+            encoding="utf-8",
+        )
+        code, out, _ = invoke_hook(
+            "claude", "post-tool", {"cwd": str(self.tmp), "tool_name": "Write", "tool_input": {"file_path": str(trace)}}
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("src/missing.py", out.get("additionalContext", ""))
+
+        # Valid existing target path passes cleanly
+        (self.tmp / "src").mkdir(parents=True, exist_ok=True)
+        (self.tmp / "src" / "real.py").write_text("print('ok')\n", encoding="utf-8")
+        trace.write_text(
+            json.dumps({"stage": "code-generation", "entries": [{"id": "FR1", "target": "src/real.py", "status": "OK"}]}),
+            encoding="utf-8",
+        )
+        code2, out2, _ = invoke_hook(
+            "claude", "post-tool", {"cwd": str(self.tmp), "tool_name": "Write", "tool_input": {"file_path": str(trace)}}
+        )
+        self.assertEqual(code2, 0)
+        self.assertEqual(out2, {})
+
 
 if __name__ == "__main__":
     unittest.main()

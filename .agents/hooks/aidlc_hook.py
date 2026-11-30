@@ -93,6 +93,24 @@ TRACEABLE_DELIVERABLES = {
     "unit-of-work.md": (r"\bUNIT[-_]?\d+", "Unit identifiers (e.g., UNIT-01)"),
 }
 
+PRODUCES_FILENAME_OVERRIDES = {
+    "traceability": "traceability.json",
+    "build-test-results": "test-results.md",
+}
+
+BUILD_AND_TEST_STRATEGY_EXCLUDES = {
+    "minimal": {
+        "integration-test-instructions",
+        "performance-test-instructions",
+        "security-test-instructions",
+    },
+    "standard": {
+        "performance-test-instructions",
+        "security-test-instructions",
+    },
+    "comprehensive": set(),
+}
+
 
 def utc_now_iso() -> str:
     return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -159,6 +177,7 @@ def load_config(root: Path) -> Tuple[str, Dict[str, bool]]:
         "session-resume": True,
         "audit-write": True,
         "advisory-sensors": True,
+        "gate-readiness": True,
         "plan-approval-guard": True,
         "safety-guard": True,
         "checkpoint": True,
@@ -436,6 +455,17 @@ def hook_audit_and_sensors(
     if not run_sensors:
         return advisories
 
+    # Validate traceability.json schema & verify target files exist on disk
+    if leaf == "traceability.json":
+        full_path = root / rel
+        if full_path.is_file():
+            issues = validate_traceability_json(root, full_path)
+            if issues:
+                advisories.append(
+                    f"[AI-DLC Lite advisory sensor] `{rel.as_posix()}`: " + "; ".join(issues) + "."
+                )
+        return advisories
+
     # Advisory structural sensors only for Markdown stage deliverables
     if not leaf.endswith(".md") or leaf in ("aidlc-state.md", "memory.md", "review.md", "project-description.md"):
         return advisories
@@ -478,6 +508,171 @@ def hook_audit_and_sensors(
             f"[AI-DLC Lite advisory sensor] `{rel.as_posix()}`: " + "; ".join(issues) + "."
         )
     return advisories
+
+
+def validate_traceability_json(root: Path, trace_path: Path) -> List[str]:
+    issues: List[str] = []
+    try:
+        data = json.loads(trace_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return [f"invalid JSON ({exc})"]
+
+    if isinstance(data, list):
+        entries = data
+    elif isinstance(data, dict):
+        entries = data.get("entries") or data.get("mappings") or []
+    else:
+        return ["expected JSON object with 'entries' list or JSON array"]
+
+    if not isinstance(entries, list) or not entries:
+        return ["no traceability entries declared"]
+
+    missing_targets: List[str] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        target = entry.get("target") or entry.get("file") or entry.get("path")
+        if isinstance(target, str) and target.strip():
+            tpath = Path(target.strip())
+            resolved = tpath if tpath.is_absolute() else (root / tpath)
+            if not resolved.exists():
+                missing_targets.append(target.strip())
+    if missing_targets:
+        shown = ", ".join(missing_targets[:5])
+        issues.append(f"target file(s) not found on disk: {shown}")
+    return issues
+
+
+def extract_written_text(payload: Dict[str, Any]) -> str:
+    args: Dict[str, Any] = {}
+    if isinstance(payload.get("toolCall"), dict) and isinstance(payload["toolCall"].get("args"), dict):
+        args = payload["toolCall"]["args"]
+    else:
+        for ak in ("tool_input", "toolInput", "args", "input", "parameters"):
+            if isinstance(payload.get(ak), dict):
+                args = payload[ak]
+                break
+    parts: List[str] = []
+    for k in ("Replacement", "Content", "new_string", "content", "new_str", "text", "patch"):
+        val = args.get(k)
+        if isinstance(val, str) and val.strip():
+            parts.append(val)
+    return "\n".join(parts)
+
+
+def find_stage_file(root: Path, stage_slug: str) -> Tuple[Optional[str], Optional[Path]]:
+    stages_root = root / ".agents" / "workflows" / "stages"
+    if not stages_root.is_dir():
+        return None, None
+    for phase_dir in sorted(stages_root.iterdir()):
+        if not phase_dir.is_dir():
+            continue
+        cand = phase_dir / f"{stage_slug}.md"
+        if cand.is_file():
+            return phase_dir.name, cand
+    return None, None
+
+
+def parse_stage_produces(stage_file: Path) -> List[str]:
+    try:
+        lines = stage_file.read_text(encoding="utf-8").splitlines()
+    except Exception:
+        return []
+    if not lines or lines[0].strip() != "---":
+        return []
+    produces: List[str] = []
+    in_produces = False
+    for line in lines[1:]:
+        stripped = line.strip()
+        if stripped == "---":
+            break
+        if re.match(r"^produces:\s*\[\s*\]", stripped):
+            return []
+        if re.match(r"^produces:\s*$", stripped):
+            in_produces = True
+            continue
+        if in_produces:
+            if line.startswith((" ", "\t")) and stripped.startswith("- "):
+                item = stripped[2:].strip().strip("'\"")
+                if item:
+                    produces.append(item)
+            elif stripped and not stripped.startswith("#"):
+                in_produces = False
+    return produces
+
+
+def produces_to_filename(stem: str) -> str:
+    if stem in PRODUCES_FILENAME_OVERRIDES:
+        return PRODUCES_FILENAME_OVERRIDES[stem]
+    if "." in stem:
+        return stem
+    return f"{stem}.md"
+
+
+def hook_gate_readiness(root: Path, file_path: str, payload: Dict[str, Any], *, from_disk: bool = False) -> Optional[str]:
+    rel = to_rel_path(root, file_path)
+    if rel is None or rel.name != "aidlc-state.md":
+        return None
+    parts = rel.parts
+    if len(parts) < 6 or parts[0] != "aidlc" or parts[1] != "spaces" or parts[3] != "intents":
+        return None
+
+    record_dir = root / "aidlc" / "spaces" / parts[2] / "intents" / parts[4]
+    if not record_dir.is_dir():
+        return None
+
+    text = ""
+    if from_disk:
+        state_file = root / rel
+        if state_file.is_file():
+            try:
+                text = state_file.read_text(encoding="utf-8")
+            except Exception:
+                return None
+    else:
+        text = extract_written_text(payload)
+    if not text:
+        return None
+
+    awaiting_stages = re.findall(r"^\s*-\s+\[\?\]\s+([a-z0-9-]+)", text, re.MULTILINE)
+    if not awaiting_stages:
+        return None
+
+    state_fields = parse_state_fields(record_dir / "aidlc-state.md")
+    test_strategy = state_fields.get("Test Strategy", "Standard").lower().strip()
+
+    missing_summary: List[str] = []
+    for slug in awaiting_stages:
+        phase, stage_file = find_stage_file(root, slug)
+        if not phase or not stage_file or phase == "initialization":
+            continue
+        # Reverse-engineering publishes into space-level codekb/, not record dir
+        if slug == "reverse-engineering":
+            continue
+        stems = parse_stage_produces(stage_file)
+        if not stems:
+            continue
+        if slug == "build-and-test":
+            excluded = BUILD_AND_TEST_STRATEGY_EXCLUDES.get(test_strategy, set())
+            stems = [s for s in stems if s not in excluded]
+
+        missing_for_stage: List[str] = []
+        stage_dir = record_dir / phase / slug
+        for stem in stems:
+            fname = produces_to_filename(stem)
+            direct_ok = (stage_dir / fname).is_file()
+            unit_ok = phase == "construction" and any((record_dir / "construction").glob(f"*/{slug}/{fname}"))
+            if not direct_ok and not unit_ok:
+                missing_for_stage.append(fname)
+        if missing_for_stage:
+            missing_summary.append(f"`{slug}` missing: {', '.join(missing_for_stage)}")
+
+    if not missing_summary:
+        return None
+    return (
+        "Gate readiness check: cannot mark stage awaiting approval `[?]` while declared "
+        "deliverables are missing — " + "; ".join(missing_summary) + "."
+    )
 
 
 def is_code_generation_active(state_fields: Dict[str, str]) -> bool:
@@ -710,6 +905,11 @@ def run(harness_arg: str, event: str, payload: Dict[str, Any]) -> int:
             if w:
                 warnings.append(w)
 
+        if enabled.get("gate-readiness", True) and is_write_tool(tool_name, file_path):
+            w = hook_gate_readiness(root, file_path, payload, from_disk=False)
+            if w:
+                warnings.append(w)
+
         if warnings:
             msg = " ".join(warnings)
             if mode == "strict":
@@ -726,6 +926,10 @@ def run(harness_arg: str, event: str, payload: Dict[str, Any]) -> int:
                 run_audit=enabled.get("audit-write", True),
                 run_sensors=enabled.get("advisory-sensors", True),
             )
+            if enabled.get("gate-readiness", True):
+                gw = hook_gate_readiness(root, file_path, payload, from_disk=True)
+                if gw:
+                    advisories.append(f"[AI-DLC Lite advisory] {gw}")
             if advisories:
                 return format_and_exit(harness, event, advisory=" ".join(advisories))
         return format_and_exit(harness, event)

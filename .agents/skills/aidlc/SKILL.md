@@ -22,7 +22,7 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 
 | Flag / Command | Action |
 |---|---|
-| `--version` | Print `AI-DLC Lite v0.2.0 (AI-DLC v2.7.0 methodology — pure Markdown + optional Python 3 universal hooks)` and stop. |
+| `--version` | Print `AI-DLC Lite v0.3.0 (AI-DLC v2.7.0 methodology — pure Markdown + optional Python 3 universal hooks)` and stop. |
 | `--help` | Print the command table, the 11 scopes from `.agents/workflows/scope-matrix.md`, and stop. |
 | `--doctor` | Run the **Workspace Doctor** check (Section 7 below) and stop. |
 | `--status` | Read `<record>/aidlc-state.md` and report active space, active intent, scope, depth, test strategy, completed/pending stages, and next step. Stop. |
@@ -71,8 +71,8 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 2. Unless the user explicitly passed `--scope <name>`, briefly confirm the proposed scope, depth, and key stages using a structured question (via `question-rendering.md`) so the user can accept or adjust before creating artifacts.
 
 ### Step C: Initialization (Bootstrap Stages 1–3)
-When creating a new intent record `<record> = aidlc/spaces/<space>/intents/<kebab-slug>-<yyyymmdd>`:
-1. **Workspace Scaffold** (`.agents/workflows/stages/initialization/workspace-scaffold.md`): Ensure `aidlc/active-space`, `aidlc/spaces/<space>/memory/`, `aidlc/spaces/<space>/knowledge/`, `aidlc/spaces/<space>/codekb/`, and `<record>/` exist. Write `<active-intent>` into `aidlc/spaces/<space>/intents/active-intent`.
+When creating a new intent record `<record> = aidlc/spaces/<space>/intents/<YYMMDD>-<kebab-label>` (date-first so intent records sort chronologically):
+1. **Workspace Scaffold** (`.agents/workflows/stages/initialization/workspace-scaffold.md`): Ensure `aidlc/active-space`, `aidlc/spaces/<space>/memory/`, `aidlc/spaces/<space>/knowledge/`, `aidlc/spaces/<space>/codekb/`, `<record>/`, and `<record>/verification/` exist. Write `<active-intent>` into `aidlc/spaces/<space>/intents/active-intent`. Ensure `.gitignore` contains the `# >>> aidlc-lite managed ... >>>` block (without touching user lines).
 2. **Workspace Detection** (`.agents/workflows/stages/initialization/workspace-detection.md`): Inspect the workspace root to determine **Greenfield** vs **Brownfield**, languages, frameworks, and build/test tooling.
 3. **State Init** (`.agents/workflows/stages/initialization/state-init.md`):
    - Create `<record>/project-description.md` storing the user's exact verbatim request.
@@ -108,22 +108,26 @@ Repeat for each in-scope (`EXECUTE`) stage in order from `.agents/workflows/scop
    - Create `<record>/<phase>/<stage-slug>/memory.md` from `.agents/workflows/knowledge/aidlc-shared/memory-template.md` if it does not already exist.
 
 ### 3.2 Run the Stage Body
-Execute the steps in `.agents/workflows/stages/<phase>/<stage-slug>.md` adopting the lead agent's voice and expertise:
-- **Tri-mode Q&A** (when the stage asks questions):
+Execute **every** `### Step` in `.agents/workflows/stages/<phase>/<stage-slug>.md` adopting the lead agent's voice and expertise:
+- **Tri-mode Q&A** (mandatory whenever a stage writes a `*-questions.md` file):
   1. Write `<record>/<phase>/<stage-slug>/<stage>-questions.md` with clear A–E + X (`Other`) choices and `[Answer]:` placeholders.
-  2. Ask the user which interaction mode they prefer (`Guide me`, `I'll edit the file`, `Chat`, or `Other`) using `question-rendering.md` and stop for their reply.
+  2. Offer the tri-mode interaction choice (`Guide me`, `I'll edit the file`, `Chat`, or `Other`) using `question-rendering.md` and stop for the user's reply (unless the user explicitly told you to reuse their chosen mode for the rest of the run).
   3. Record answers in the questions file and resolve any contradictions.
   4. **Pre-Generation Summary Stop**: Present a consolidated summary of all resolved decisions and ask for explicit confirmation before writing the deliverable artifacts. Append `DECISION_RECORDED` and `QUESTION_ANSWERED` to `audit.md`.
 - **Execution topologies**:
   - `inline`: Run directly in the main session adopting the `lead_agent` persona.
-  - `subagent` / `pipeline` / `mob`: If your harness supports subagent delegation, delegate to the specialist persona(s) passing the active rules, consumes paths, and stage instructions in the brief; otherwise execute each role pass cleanly in sequence, clearly separating each perspective, with the `lead_agent` owning the final artifact.
+  - `subagent` / `pipeline` / `mob`: **Always prefer native subagent delegation** when your harness provides a subagent tool (Antigravity `invoke_subagent`, Claude `Agent`, Kiro `subagent`, Codex subagents), passing active rules, consumes paths, and stage instructions in the brief. Fall back to sequential inline role passes only on single-agent harnesses.
 - **Stage Diary**: As notable interpretations, deviations, tradeoffs, or open questions arise, append timestamped bullets to `<record>/<phase>/<stage-slug>/memory.md`.
 
-### 3.3 Advisory Pre-Gate Checks & Review
-Before presenting the approval gate:
-1. **Advisory Sensors**: Check each checklist listed in the stage's `sensors:` frontmatter under `.agents/workflows/sensors/aidlc-<sensor>.md` (e.g., required H2 headings, upstream coverage, traceability, claim sources, linter/type-check if code changed). Fix clear defects; surface any remaining advisories at the gate.
-2. **Reviewer Pass**: If the stage specifies a `reviewer:` and `--review` is not `none`:
-   - Adopt (or delegate to) `.agents/workflows/agents/<reviewer>.md` following `stage-protocol-reviewer.md`.
+### 3.3 Pre-Gate Stage Audit, Advisory Checks & Review
+Before marking the stage `[?]` and presenting the approval gate:
+1. **Stage-Step & `produces:` Completeness Audit**:
+   - Confirm every `### Step` in the stage file ran (including assumption-resolution steps such as Intent Capture Step 5).
+   - Confirm **every** required artifact listed in the stage's frontmatter `produces:` exists on disk (respecting `Test Strategy` filtering for `build-and-test` and `Minimal` depth conciseness per `stage-protocol.md` §8).
+   - Check for stage-specific conditional gate options (e.g., `Add User Stories` on `requirements-analysis` when `user-stories` is `SKIP`, or `Add Units Generation` on `domain-design` when `units-generation` is `SKIP`).
+2. **Advisory Sensors**: Check each checklist listed in the stage's `sensors:` frontmatter under `.agents/workflows/sensors/aidlc-<sensor>.md` (and verify `traceability.json` targets exist on disk when produced). Fix clear defects; surface any remaining advisories at the gate.
+3. **Reviewer Pass**: If the stage specifies a `reviewer:` and `--review` is not `none`:
+   - Delegate to a fresh read-only subagent adopting `.agents/workflows/agents/<reviewer>.md` whenever native subagents are available (otherwise run a dedicated critical review pass inline) per `stage-protocol-reviewer.md`.
    - Write `<record>/<phase>/<stage-slug>/review.md` with findings categorized as Critical / Major / Minor / Advisory.
    - Address Critical/Major findings (up to `reviewer_max_iterations`, default 2) before opening the gate, or clearly surface any accepted tradeoffs.
 
@@ -134,14 +138,14 @@ Before presenting the approval gate:
    - What was produced (exact file paths)
    - Key decisions, review highlights, or open advisories to check
    - What stage runs next after approval
-4. Present the structured approval question via `question-rendering.md` (`Approve`, `Request Changes`, `Other`) and **END THE TURN**.
+4. Present the structured approval question via `question-rendering.md` (`Approve`, `Request Changes`, plus any applicable conditional option such as `Add User Stories` / `Add Units Generation`, and `Other`) and **END THE TURN**.
 
 ### 3.5 Handle Gate Outcome
 - **If `Request Changes`**:
   1. Mark stage `[R]` in `aidlc-state.md`, increment `Revision Count`, and append `STAGE_REVISING` with user feedback to `audit.md`.
   2. Apply the requested changes (Keep / Modify / Redo with the user), re-run advisory checks/review if artifacts changed, and re-open the gate (Section 3.4).
 - **If `Approve`**:
-  1. Check `<record>/<phase>/<stage-slug>/memory.md` for reusable lessons. If any durable project or team learning emerged, offer to record it in `aidlc/spaces/<space>/memory/project.md` or `team.md` (checking for conflicts with `org.md` first).
+  1. **§13 Learnings Ritual (Lightweight Mandatory Check)**: Review `<record>/<phase>/<stage-slug>/memory.md` and ask **"Anything to add for next time?"** via `question-rendering.md` with **`Nothing to add — keep in stage diary only (Recommended)`** first, plus any durable candidates to save to `project.md` or `team.md` (checking for conflicts with `org.md` first). Append `LEARNING_CHECKED` or `LEARNING_PERSISTED` to `audit.md`.
   2. Mark stage `[x]` in `aidlc-state.md`, update `Completed` count, `Last Completed Stage`, and `Next Stage`.
   3. Append `GATE_APPROVED` and `STAGE_COMPLETED` to `audit.md`.
   4. If crossing a phase boundary, update `Phase Progress` and append `PHASE_COMPLETED` + `PHASE_STARTED`.

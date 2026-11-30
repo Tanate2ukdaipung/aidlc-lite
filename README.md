@@ -82,15 +82,16 @@ aidlc-lite/
    - `/aidlc --status` / `/aidlc --resume` — Check progress or resume across sessions.
    - `/aidlc-<stage>` — Run any individual stage in isolation (e.g., `/aidlc-requirements-analysis`, `/aidlc-domain-design`).
 
-## Optional Universal Hooks (`v0.2.0` — Python 3 Stdlib, Zero Bun)
+## Optional Universal Hooks (`v0.3.0` — Python 3 Stdlib, Zero Bun)
 
-AI-DLC Lite works 100% as pure Markdown (`v0.1.0`), and also ships **6 lightweight, advisory-by-default hooks** written in pure **Python 3 stdlib** (`.agents/hooks/aidlc_hook.py` — zero Bun, zero `npm`/`pip` packages, zero `~/.kiro/settings/permissions.yaml` edits).
+AI-DLC Lite works 100% as pure Markdown (`v0.1.0`), and also ships **7 lightweight, advisory-by-default hooks** written in pure **Python 3 stdlib** (`.agents/hooks/aidlc_hook.py` — zero Bun, zero `npm`/`pip` packages, zero `~/.kiro/settings/permissions.yaml` edits).
 
 | Hook | Event | Default (`advisory`) | Opt-in (`strict`) |
 |---|---|---|---|
 | `session-resume` | `SessionStart` | Injects active intent/stage resume context & logs `SESSION_STARTED`/`SESSION_RESUMED` | Same |
 | `audit-write` | `PostToolUse` | Auto-appends `ARTIFACT_UPDATED` to `audit.md` on intent artifact edits | Same |
-| `advisory-sensors` | `PostToolUse` | Warns on missing H1/H2, leftover `TBD`/`TODO`, unbalanced code/Mermaid fences, missing traceability IDs | Same |
+| `advisory-sensors` | `PostToolUse` | Warns on missing H1/H2, leftover `TBD`/`TODO`, unbalanced fences, missing traceability IDs, and broken `traceability.json` target paths | Same |
+| `gate-readiness` | `PreToolUse` / `PostToolUse` | Reads the stage's frontmatter `produces:` list (strategy-aware for `build-and-test`) and warns if any required deliverable is missing when marking `[?]` | **Blocks** marking `[?]` until deliverables exist |
 | `plan-approval-guard` | `PreToolUse` | Warns if editing app source during `code-generation` before `[Answer]: Approve Plan` | **Blocks** edit |
 | `safety-guard` | `PreToolUse` | Warns on destructive `rm -rf aidlc`, `git push --force`, `git reset --hard` | **Blocks** command |
 | `checkpoint` | `PreCompact` / `SubagentStop` / `SessionEnd` | Logs checkpoints & writes `.aidlc-recovery.md` on compaction | Same |

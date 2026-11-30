@@ -146,13 +146,20 @@ Scale every deliverable's thoroughness to the active `Depth` in `aidlc-state.md`
 | **Standard** | Practical production design, clear contracts, key tradeoffs | Targeted clarifying questions (4–8) | Full unit/integration suite per testing posture |
 | **Comprehensive** | Enterprise-grade rigor: exhaustive NFRs, ADRs, threat models, full traceability | Deep discovery across compliance, scale, ops | Strict coverage floors, security & performance validation |
 
+### Minimal-Depth Artifact Budget (Parity Without Bloat)
+Even at `Minimal` depth (e.g., `poc`, `express`, `bugfix`), **still create every required `produces:` deliverable** declared by the stage frontmatter so file structure stays 100% consistent with AI-DLC v2.7.0 — keep secondary files ultra-concise (5–20 lines, zero filler prose):
+- `stakeholder-map.md`: 1 compact table (role, goal, decision authority).
+- `unit-test-instructions.md`: exact test command, test file path(s), and requirement-to-test bullets.
+- `traceability.json`: compact JSON mapping each `FR`/`NFR`/`US` ID to its target file path (`status: "OK"`).
+- `build-instructions.md` & `build-and-test-summary.md`: exact build/test commands + concise pass/fail readiness summary.
+
 ---
 
 ## 9. Terminology
 
 Use canonical AI-DLC terms consistently across artifacts:
 - **Space**: Team/org workspace container (`aidlc/spaces/<space>/`).
-- **Intent**: One piece of work tracked end-to-end (`intents/<slug>-<id>/`).
+- **Intent**: One piece of work tracked end-to-end (`intents/<YYMMDD>-<label>/`).
 - **Scope**: Named workflow profile selecting which stages execute (`feature`, `express`, `bugfix`, etc.).
 - **Phase**: Major lifecycle stage group (`Initialization`, `Ideation`, `Inception`, `Construction`, `Operation`).
 - **Unit**: Cohesive architectural/deliverable component defined in `units-generation`.
@@ -175,15 +182,13 @@ When transitioning from one phase to the next (e.g., Ideation → Inception, Inc
 
 ---
 
-## 13. Learnings Ritual (Post-Approval)
+## 13. Learnings Ritual (Post-Approval — Lightweight Mandatory Check)
 
-After the user approves a stage:
+After the user approves any gated stage:
 1. Review `<record>/<phase>/<stage>/memory.md` for durable lessons (new team conventions, architectural constraints, recurring pitfalls).
-2. Skip silently if `memory.md` contains no reusable lessons.
-3. If durable learnings exist:
-   - Check each proposed rule against `aidlc/spaces/<space>/memory/org.md`. Never silently contradict broader policy — flag any conflict explicitly.
-   - Ask the user via structured question (`question-rendering.md`) whether to **Keep in stage diary only**, **Save to `project.md`**, **Promote to `team.md`**, or **Other**.
-   - On approval, edit the chosen memory file directly and append `LEARNING_PERSISTED` to `audit.md`.
+2. Always ask one concise question via `question-rendering.md` — **"Anything to add for next time?"** — with **`Nothing to add — keep in stage diary only (Recommended)`** as the 1-click default, plus options to save any surfaced candidate(s) to `project.md` or `team.md`.
+3. Before persisting any rule to `project.md` or `team.md`, compare it against `aidlc/spaces/<space>/memory/org.md` and flag any conflict explicitly.
+4. Append `LEARNING_CHECKED` (if skipped) or `LEARNING_PERSISTED` (if written) to `<record>/audit.md`.
 
 ---
 

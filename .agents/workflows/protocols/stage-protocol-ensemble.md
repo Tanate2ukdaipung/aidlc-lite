@@ -16,10 +16,11 @@ Load this module alongside `stage-protocol.md` for stages whose frontmatter decl
 
 ## 2. Cross-Harness Execution Rules
 
-- **If your harness supports subagent delegation** (e.g., Antigravity `invoke_subagent`, Claude Code `Agent`/`Task`, Kiro `subagent`, Codex subagents):
-  - Delegate to each specialist persona by passing in the brief: (a) the persona file path (`.agents/workflows/agents/<agent>.md`), (b) active layered rules (`org.md`, `team.md`, `project.md`, `phases/<phase>.md`), (c) relevant knowledge paths, (d) the stage file and upstream `consumes` paths, and (e) exact output file paths.
+- **Preferred — harnesses with native subagent delegation** (Antigravity `invoke_subagent`, Claude Code `Agent`/`Task`, Kiro `subagent`, Codex subagents):
+  - **Always delegate** `mode: subagent`, `pipeline`, and `mob` specialist passes to native subagents rather than collapsing them inline.
+  - Pass in the brief: (a) the persona file path (`.agents/workflows/agents/<agent>.md`), (b) active layered rules (`org.md`, `team.md`, `project.md`, `phases/<phase>.md`), (c) relevant knowledge paths, (d) the stage file and upstream `consumes` paths, and (e) exact output file paths.
   - Agents never invoke other agents directly — only the main conductor coordinates delegation.
-- **If your harness does not support subagents (or you prefer single-session execution)**:
+- **Fallback — single-agent harnesses without a subagent tool**:
   - Execute each specialist pass cleanly in sequence, explicitly reading that agent's persona file and recording its perspective before moving to the next link or synthesizing the final artifact.
 
 ---

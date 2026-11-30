@@ -45,10 +45,13 @@ before Reverse Engineering runs. Repository directories remain lazy:
 `codekb/<repo>/` appears only when Reverse Engineering writes that repo's
 artifacts.
 
-Ensure-exists the space-level domain-knowledge directory
-`aidlc/spaces/<space>/knowledge/` (shorthand `aidlc/knowledge/`). It is
-**free-form and empty at bootstrap** — no fixed file set, no per-agent
-subdirectories, no seeded READMEs. A team adds its own markdown here over time;
+Ensure-exists the space-level shared directories:
+- `aidlc/spaces/<space>/memory/` (layered org/team/project/phase rules)
+- `aidlc/spaces/<space>/knowledge/` (free-form team/domain knowledge; empty at bootstrap)
+- `aidlc/spaces/<space>/codekb/` (per-repo brownfield RE stores)
+- `<record>/verification/` (scope-independent verification directory under `<record> = aidlc/spaces/<space>/intents/<YYMMDD>-<label>/`)
+
+A team adds its own markdown under `aidlc/spaces/<space>/knowledge/` over time;
 the directory is a sibling of `memory/`, `codekb/`, and `intents/`, so domain
 knowledge accumulates across every intent in the space rather than being trapped
 in one intent's record. The agent personas read team knowledge from

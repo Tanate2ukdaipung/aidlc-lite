@@ -21,9 +21,9 @@ If the user has not set a `--review` override, use the `review_class` declared i
 1. **Load the reviewer persona**:
    - Product/UX stages (`intent-capture`, `rough-mockups`, `requirements-analysis`, `user-stories`, `refined-mockups`): `.agents/workflows/agents/aidlc-product-lead-agent.md` + `.agents/workflows/knowledge/aidlc-product-lead-agent/reviewing.md`.
    - Architecture/Construction stages (`domain-design`, `units-generation`, `contract-design`, `functional-design`, `nfr-requirements`, `nfr-design`, `infrastructure-design`, `code-generation`): `.agents/workflows/agents/aidlc-architecture-reviewer-agent.md` + `.agents/workflows/knowledge/aidlc-architecture-reviewer-agent/reviewing.md`.
-2. **Delegate or switch mindset cleanly**:
-   - If your harness supports subagent delegation, invoke a fresh read-only review subagent with the reviewer persona, active layered rules, upstream `consumes` paths, and the stage's `produces` artifact(s).
-   - Otherwise, perform a dedicated, critical review pass strictly adopting the reviewer's perspective (avoid rubber-stamping your own draft).
+2. **Delegate to a fresh reviewer subagent when available**:
+   - **Preferred (harnesses with native subagents — Antigravity `invoke_subagent`, Claude `Agent`, Kiro `subagent`, Codex subagents)**: Launch an isolated read-only reviewer subagent passing the reviewer persona path, active layered rules, upstream `consumes` paths, and the stage's `produces` artifact(s). This preserves independent review perspective without heavy blocking hooks.
+   - **Fallback (single-agent harnesses without subagent tools)**: Perform a dedicated, critical review pass strictly adopting the reviewer's perspective (never rubber-stamp your own draft).
 3. **Write `<record>/<phase>/<stage>/review.md`** with structured findings:
    - **Verdict**: `PASS`, `PASS WITH ADVISORIES`, or `REVISIONS RECOMMENDED`
    - **Findings table**: ID (`REV-01`, …), Severity (`Critical`, `Major`, `Minor`, `Advisory`), Location/Section, Issue, Concrete Recommendation.

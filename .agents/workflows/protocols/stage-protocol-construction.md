@@ -41,19 +41,36 @@ Before planning or generating code, resolve the active Testing Posture from `aid
 2. If any requirement or implementation detail is ambiguous, run Q&A via `code-generation-questions.md` and confirm the consolidated summary first.
 3. Write `<record>/construction/[<unit>/]code-generation/code-generation-plan.md` containing:
    - Scope & target Unit/Bolt
-   - Active **Testing Posture** (methodology, ordering, coverage floor, test commands)
-   - Ordered file-by-file change plan (files to create, modify, or delete, with purpose)
-   - Verification & test plan (`unit-test-instructions.md` when detailed test cases are needed)
+   - Active **Testing Posture** (`## Testing Contract`: methodology, ordering, coverage floor, test commands)
+   - Ordered file-by-file change plan (files to create, modify, or delete, with purpose and requirement traceability)
    - Risks, dependencies, and rollback notes
-4. **MANDATORY PLAN APPROVAL STOP**: Present the plan path and concise summary to the user with structured options (`Approve Plan`, `Request Changes`, `Other`) via `question-rendering.md` and **END THE TURN**. Do **not** create or modify application source code before the user approves the plan.
+4. Write `<record>/construction/[<unit>/]code-generation/unit-test-instructions.md` (concise 5–20 lines at `Minimal` depth: exact test command, test file path(s), and requirement-to-test mapping).
+5. **MANDATORY PLAN APPROVAL STOP**: Record the Plan Approval section in `code-generation-questions.md`, present `code-generation-plan.md` and `unit-test-instructions.md` to the user with structured options (`Approve Plan`, `Request Changes`, `Other`) via `question-rendering.md`, and **END THE TURN**. Do **not** create or modify application source code before the user approves the plan.
 
 ### Part 2 — Generation & Verification (After Explicit Plan Approval)
-1. Append `GATE_APPROVED` (noting `Plan Approval`) to `audit.md`.
-2. Execute the approved plan step by step following the active Testing Posture and project code style (`org.md`/`team.md`).
+1. Record `[Answer]: Approve Plan` in `code-generation-questions.md` and append `GATE_APPROVED` (noting `Plan Approval`) to `audit.md`.
+2. Execute the approved plan step by step following the active Testing Posture and project code style (`org.md`/`team.md`) — delegating to `aidlc-developer-agent` via native subagent when the harness supports subagents.
 3. Run the project's formatter, linter (`sensors/aidlc-linter.md`), type-checker (`sensors/aidlc-type-check.md`), and unit tests.
-4. Write `<record>/construction/[<unit>/]code-generation/code-generation-summary.md` documenting files changed, requirements/units traced, test results, and any deviations logged in `memory.md`.
-5. Run the configured reviewer (`aidlc-architecture-reviewer-agent`, unless `--review none`) per `stage-protocol-reviewer.md`.
-6. Open the final `code-generation` approval gate.
+4. Write `<record>/construction/[<unit>/]code-generation/code-summary.md` documenting files changed, requirements/units traced, test results, and any deviations logged in `memory.md`.
+5. Write `<record>/construction/[<unit>/]code-generation/traceability.json` mapping every implemented requirement/story ID to an existing workspace file path:
+
+```json
+{
+  "stage": "code-generation",
+  "entries": [
+    { "id": "FR1", "target": "src/example.py", "status": "OK" }
+  ]
+}
+```
+
+6. Run the configured reviewer (`aidlc-architecture-reviewer-agent`, unless `--review none`) per `stage-protocol-reviewer.md`.
+7. Open the final `code-generation` approval gate (ensuring all `produces:` files exist: `code-generation-plan.md`, `unit-test-instructions.md`, `code-summary.md`, `traceability.json`).
+
+### Build & Test Deliverables (Strategy-Aware Parity)
+In `build-and-test`, always create every required `produces:` deliverable (concise 5–20 lines at `Minimal` depth):
+- **Always required (`Minimal`+)**: `build-instructions.md`, `build-and-test-summary.md`, `test-results.md`, and `cross-unit-traceability.md` (verified against `traceability.json`).
+- **Added at `Standard` test strategy**: `integration-test-instructions.md`.
+- **Added at `Comprehensive` test strategy**: `performance-test-instructions.md`, `security-test-instructions.md`.
 
 ---
 

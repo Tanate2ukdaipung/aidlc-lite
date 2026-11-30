@@ -2,12 +2,21 @@
 
 All notable changes to **AI-DLC Lite** are documented in this file.
 
-## [Unreleased]
+## [0.3.0] - 2026-11-30
+
+### Added
+- **`gate-readiness` hook** in `.agents/hooks/aidlc_hook.py`: parses each stage's frontmatter `produces:` list directly (zero compiled `stage-graph.json`) with `Test Strategy`-aware filtering for `build-and-test`, warning in `advisory` mode or blocking `[?]` gate transitions in `strict` mode when required deliverables are missing.
+- **`traceability.json` sensor validation** in `aidlc_hook.py`: verifies JSON syntax, non-empty entries, and that every declared `target` file path exists on disk.
+- **Minimal-Depth Artifact Budget** in `stage-protocol.md` §8: preserves 100% deliverable parity with original AI-DLC v2.7.0 while keeping secondary files ultra-concise (5–20 lines) at `Minimal` depth.
 
 ### Improved
+- **v2.7.0 Parity Alignment**:
+  - Standardized intent record naming to date-first `<YYMMDD>-<label>/` and always scaffold `aidlc/spaces/<space>/knowledge/` + `<record>/verification/`.
+  - Aligned Construction filenames (`code-summary.md`, `unit-test-instructions.md`, `traceability.json`, `build-instructions.md`, `build-and-test-summary.md`).
+  - Added Pre-Gate Stage-Step & `produces:` Audit, mandatory tri-mode Q&A prompt, conditional gate options (`Add User Stories`, `Add Units Generation`), preferred native subagent delegation for `subagent`/`pipeline`/`mob` & `reviewer:` passes, and lightweight 1-click §13 Learnings Ritual (`LEARNING_CHECKED` / `LEARNING_PERSISTED`).
 - Structured `.gitignore` into 3 layers: cross-stack defaults (OS, editors, logs, `.env*`, Python `__pycache__/`/`*.py[cod]`/`.venv/`, Node), a delimited `# >>> aidlc-lite managed ... >>>` block matching upstream v2.7.0's marker convention, and a dedicated `# Project / User-Specific Ignores` section.
 - Added idempotent `python3 .agents/hooks/enable.py --sync-gitignore` helper (creates defaults on greenfield, appends or updates ONLY the managed block on brownfield without touching user rules) and `.gitignore` status reporting in `--status` and `/aidlc --doctor`.
-- Updated `workspace-scaffold.md` and `README.md` with `.gitignore` sync and `.git/info/exclude` guidance, plus unit tests covering greenfield, brownfield, idempotency, and managed-block upgrades.
+- Updated `workspace-scaffold.md` and `README.md` with `.gitignore` sync and `.git/info/exclude` guidance, plus unit tests covering greenfield, brownfield, idempotency, managed-block upgrades, `gate-readiness`, and `traceability.json` validation.
 
 ## [0.2.0] - 2026-11-29
 
