@@ -112,12 +112,23 @@ python3 .agents/hooks/enable.py --mode strict
 # Or override per-session via env var:
 # AIDLC_HOOK_MODE=strict  |  AIDLC_HOOK_MODE=off  |  AIDLC_ALLOW_DESTRUCTIVE=1
 
-# Cleanly uninstall AI-DLC Lite hooks for a harness
+# Cleanly remove AI-DLC Lite hooks for a harness
 python3 .agents/hooks/enable.py claude --uninstall
+
+# Safely create or update ONLY the `# >>> aidlc-lite managed >>>` block in .gitignore
+# (preserves all project/user-specific ignore rules above and below)
+python3 .agents/hooks/enable.py --sync-gitignore
 
 # Run hook unit tests
 python3 .agents/hooks/tests/test_hooks.py -v
 ```
+
+### `.gitignore` Strategy (Defaults + Managed Block + User Rules)
+
+`.gitignore` is organized into three sections:
+1. **Common Defaults**: Cross-stack OS, editor, log, `.env*`, Python (`__pycache__/`, `*.py[cod]`, `.venv/`), and Node (`node_modules/`, `dist/`, `build/`) ignores.
+2. **Managed AI-DLC Lite Block** (`# >>> aidlc-lite managed ... >>>` … `# <<< aidlc-lite managed <<<`): Ignores per-user cursors and local scratch (`aidlc/active-space`, `active-intent`, `.aidlc-*`, `aidlc/diagnostics/`). Updated idempotently via `python3 .agents/hooks/enable.py --sync-gitignore` without overwriting user lines.
+3. **Project / User-Specific Ignores**: Everything outside the managed markers belongs to your project and is never overwritten. For personal machine-local ignores that shouldn't be committed at all, use `.git/info/exclude` or `~/.config/git/ignore`.
 
 ## Scopes at a Glance
 

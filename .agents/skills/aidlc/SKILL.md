@@ -185,4 +185,4 @@ When the user runs `/aidlc --doctor`, inspect and report a concise PASS/WARN tab
 4. Workflows complete: `.agents/workflows/scope-matrix.md`, 11 scopes, 8 protocols, 33 stages, 14 agents, 6 sensors, knowledge directory
 5. Layered memory present: `aidlc/spaces/<space>/memory/{org,team,project}.md` and 4 phase files
 6. Active intent state (if any): `<record>/aidlc-state.md` readable and consistent with `audit.md`
-7. Universal hooks status: inspect `.agents/hooks/config.json` (report mode `off`/`advisory`/`strict` and which harness adapters are enabled; confirm zero Bun dependency).
+7. Universal hooks & `.gitignore` status: inspect `.agents/hooks/config.json` (report mode `off`/`advisory`/`strict` and enabled harness adapters) and verify `.gitignore` carries an up-to-date `# >>> aidlc-lite managed ... >>>` block (suggest `python3 .agents/hooks/enable.py --sync-gitignore` if missing/stale).

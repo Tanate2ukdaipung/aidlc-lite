@@ -310,6 +310,52 @@ class TestAidlcLiteHooks(unittest.TestCase):
         self.assertFalse((self.tmp / ".github" / "hooks" / "aidlc.json").exists())
         self.assertFalse((self.tmp / ".opencode" / "plugin" / "aidlc-lite.ts").exists())
 
+    def test_sync_gitignore_greenfield_brownfield_and_idempotent(self) -> None:
+        shutil.copytree(REPO_ROOT / ".agents" / "hooks", self.tmp / ".agents" / "hooks", dirs_exist_ok=True)
+        enabler = self.tmp / ".agents" / "hooks" / "enable.py"
+        gi = self.tmp / ".gitignore"
+
+        # 1. Greenfield: creates common defaults + managed block + user section
+        r1 = subprocess.run([sys.executable, str(enabler), "--sync-gitignore"], capture_output=True, text=True, check=False)
+        self.assertEqual(r1.returncode, 0, r1.stderr)
+        self.assertIn("created .gitignore", r1.stdout)
+        txt1 = gi.read_text(encoding="utf-8")
+        self.assertIn("__pycache__/", txt1)
+        self.assertIn("aidlc/active-space", txt1)
+        self.assertIn("# <<< aidlc-lite managed <<<", txt1)
+
+        # 2. Idempotent: second run makes no change
+        r2 = subprocess.run([sys.executable, str(enabler), "--sync-gitignore"], capture_output=True, text=True, check=False)
+        self.assertEqual(r2.returncode, 0)
+        self.assertIn("already up to date", r2.stdout)
+
+        # 3. Brownfield: existing custom rules preserved, managed block appended
+        gi.write_text("# My custom app ignores\ncustom-build/\nmy-secret.key\n", encoding="utf-8")
+        r3 = subprocess.run([sys.executable, str(enabler), "--sync-gitignore"], capture_output=True, text=True, check=False)
+        self.assertEqual(r3.returncode, 0)
+        self.assertIn("appended aidlc-lite managed block", r3.stdout)
+        txt3 = gi.read_text(encoding="utf-8")
+        self.assertTrue(txt3.startswith("# My custom app ignores\ncustom-build/\nmy-secret.key\n"))
+        self.assertIn("aidlc/spaces/*/intents/*/.aidlc-*", txt3)
+
+        # 4. Upgrade stale managed block while preserving rules above AND below
+        stale = (
+            "top-user-rule/\n"
+            "# >>> aidlc-lite managed (do not edit inside; sync via `python3 .agents/hooks/enable.py --sync-gitignore`) >>>\n"
+            "old-stale-entry\n"
+            "# <<< aidlc-lite managed <<<\n"
+            "bottom-user-rule/\n"
+        )
+        gi.write_text(stale, encoding="utf-8")
+        r4 = subprocess.run([sys.executable, str(enabler), "--sync-gitignore"], capture_output=True, text=True, check=False)
+        self.assertEqual(r4.returncode, 0)
+        self.assertIn("updated aidlc-lite managed block", r4.stdout)
+        txt4 = gi.read_text(encoding="utf-8")
+        self.assertIn("top-user-rule/\n", txt4)
+        self.assertIn("\nbottom-user-rule/\n", txt4)
+        self.assertNotIn("old-stale-entry", txt4)
+        self.assertIn("aidlc/diagnostics/", txt4)
+
 
 if __name__ == "__main__":
     unittest.main()

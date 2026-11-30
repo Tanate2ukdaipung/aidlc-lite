@@ -82,6 +82,13 @@ record, and only its own `memory.md` diary lands at
 `<record>/inception/reverse-engineering/` when the stage runs. See the stage file
 for the write paths.
 
+### Step 3b: Ensure `.gitignore` Managed Block
+
+Keep per-user AI-DLC cursors and scratch ignored without clobbering project-specific ignores:
+- **Greenfield (no `.gitignore`)**: Run `python3 .agents/hooks/enable.py --sync-gitignore` (or write the common defaults + `# >>> aidlc-lite managed ... >>>` block + empty `# Project / User-Specific Ignores` section).
+- **Brownfield (existing `.gitignore`)**: Never overwrite user lines — run `python3 .agents/hooks/enable.py --sync-gitignore` to append or refresh **only** the delimited `# >>> aidlc-lite managed ... >>>` … `# <<< aidlc-lite managed <<<` block.
+- For private machine-local ignores that should not be committed, suggest `.git/info/exclude` or `~/.config/git/ignore`.
+
 ### Step 4: Display Confirmation
 
 Confirm in one plain line that the workspace is ready and name the single
@@ -91,7 +98,7 @@ folder layout is framework housekeeping, not something they need to read.
 ### Step 5: Update State and Audit
 
 1. Mark workspace-scaffold as `[x]` completed in `<record>/aidlc-state.md`
-2. Append WORKSPACE_SCAFFOLDED event to `<record>/audit/<host>-<clone>.md`
+2. Append `WORKSPACE_SCAFFOLDED` event to `<record>/audit.md`
 
 ### Step 6: Auto-Proceed
 
@@ -99,10 +106,9 @@ This stage has NO approval gate — it auto-proceeds to the next stage (workspac
 
 ## Sensors
 
-This stage runs deterministic setup logic inside `aidlc-utility intent-create` —
-it ensure-exists the per-intent record and its in-scope phase dirs and emits state events. No
-agent-authored markdown lands here, so the frontmatter `sensors:` list
-is empty.
+This bootstrap stage creates the per-intent record directories, ensures the
+managed `.gitignore` block, and logs `WORKSPACE_SCAFFOLDED`. No free-form
+deliverable lands here, so the frontmatter `sensors:` list is empty.
 
 Imports: none.
 

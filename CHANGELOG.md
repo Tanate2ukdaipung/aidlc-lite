@@ -2,6 +2,13 @@
 
 All notable changes to **AI-DLC Lite** are documented in this file.
 
+## [Unreleased]
+
+### Improved
+- Structured `.gitignore` into 3 layers: cross-stack defaults (OS, editors, logs, `.env*`, Python `__pycache__/`/`*.py[cod]`/`.venv/`, Node), a delimited `# >>> aidlc-lite managed ... >>>` block matching upstream v2.7.0's marker convention, and a dedicated `# Project / User-Specific Ignores` section.
+- Added idempotent `python3 .agents/hooks/enable.py --sync-gitignore` helper (creates defaults on greenfield, appends or updates ONLY the managed block on brownfield without touching user rules) and `.gitignore` status reporting in `--status` and `/aidlc --doctor`.
+- Updated `workspace-scaffold.md` and `README.md` with `.gitignore` sync and `.git/info/exclude` guidance, plus unit tests covering greenfield, brownfield, idempotency, and managed-block upgrades.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

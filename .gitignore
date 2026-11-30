@@ -1,3 +1,6 @@
+# ============================================================================
+# 1. Common Defaults (OS, editors, logs, secrets, Python, Node)
+# ============================================================================
 # Logs
 logs
 *.log
@@ -6,33 +9,57 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-node_modules
-dist
-dist-ssr
+# Secrets & local env
+.env
+.env.local
+.env.*.local
 *.local
 
-# Editor directories and files
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / JS / build outputs
+node_modules/
+dist/
+dist-ssr/
+build/
+
+# OS & Editors
+.DS_Store
+._*
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+.idea/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
 
-# AI-DLC Lite — per-user session cursors & recovery scratch (ignored to avoid merge conflicts)
+# >>> aidlc-lite managed (do not edit inside; sync via `python3 .agents/hooks/enable.py --sync-gitignore`) >>>
+# Per-user session cursors & machine-local scratch (ignored to prevent teammate merge conflicts)
 aidlc/active-space
 aidlc/spaces/*/intents/active-intent
 aidlc/spaces/*/intents/*/.aidlc-*
 aidlc/diagnostics/
+# <<< aidlc-lite managed <<<
 
-# Committed (NOT ignored):
-# - .agents/rules/**, .agents/skills/**, .agents/workflows/**
-# - aidlc/spaces/*/memory/**
-# - aidlc/spaces/*/codekb/**
-# - aidlc/spaces/*/knowledge/**
-# - aidlc/spaces/*/intents/*/aidlc-state.md
-# - aidlc/spaces/*/intents/*/audit.md
-# - aidlc/spaces/*/intents/*/<phase>/<stage>/**
+# Committed AI-DLC Lite paths (NOT ignored):
+# - AGENTS.md, CLAUDE.md, .agents/**
+# - aidlc/spaces/*/memory/**, aidlc/spaces/*/codekb/**, aidlc/spaces/*/knowledge/**
+# - aidlc/spaces/*/intents/*/aidlc-state.md, audit.md, and stage artifacts
+
+# ============================================================================
+# 2. Project / User-Specific Ignores (never overwritten by aidlc-lite)
+# ============================================================================
+# Add repo-specific build outputs, datasets, or local scratch paths below.
+# For private machine-local ignores that should never be committed, use
+# `.git/info/exclude` or `~/.config/git/ignore`.
+test-workspace/

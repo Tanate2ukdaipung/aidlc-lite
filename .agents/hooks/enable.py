@@ -9,6 +9,7 @@ user hooks or touching home-directory settings (~/.kiro, ~/.zshenv).
 Usage:
   python3 .agents/hooks/enable.py --status
   python3 .agents/hooks/enable.py --mode advisory|strict|off
+  python3 .agents/hooks/enable.py --sync-gitignore
   python3 .agents/hooks/enable.py antigravity
   python3 .agents/hooks/enable.py claude cursor kiro-ide
   python3 .agents/hooks/enable.py all --mode strict
@@ -36,6 +37,45 @@ HARNESSES = (
 )
 VALID_MODES = ("off", "advisory", "strict")
 MARKER_SUBSTR = "aidlc_hook.py"
+
+GITIGNORE_BEGIN = (
+    "# >>> aidlc-lite managed (do not edit inside; sync via `python3 .agents/hooks/enable.py --sync-gitignore`) >>>"
+)
+GITIGNORE_END = "# <<< aidlc-lite managed <<<"
+MANAGED_GITIGNORE_LINES = (
+    "# Per-user session cursors & machine-local scratch (ignored to prevent teammate merge conflicts)",
+    "aidlc/active-space",
+    "aidlc/spaces/*/intents/active-intent",
+    "aidlc/spaces/*/intents/*/.aidlc-*",
+    "aidlc/diagnostics/",
+)
+DEFAULT_GITIGNORE_TOP = """# ============================================================================
+# 1. Common Defaults (OS, editors, logs, secrets, Python, Node)
+# ============================================================================
+logs
+*.log
+.env
+.env.local
+.env.*.local
+*.local
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+dist/
+build/
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+"""
+DEFAULT_GITIGNORE_BOTTOM = """
+# ============================================================================
+# 2. Project / User-Specific Ignores (never overwritten by aidlc-lite)
+# ============================================================================
+# Add repo-specific build outputs, datasets, or local scratch paths below.
+# For private machine-local ignores, use `.git/info/exclude` or `~/.config/git/ignore`.
+"""
 
 
 def repo_root() -> Path:
@@ -218,6 +258,55 @@ def set_mode(root: Path, mode: str) -> None:
     write_json(cfg_path, cfg)
 
 
+def render_managed_gitignore_block() -> str:
+    return "\n".join([GITIGNORE_BEGIN, *MANAGED_GITIGNORE_LINES, GITIGNORE_END])
+
+
+def render_gitignore(existing: str) -> str:
+    """Idempotently inject or update only the managed AI-DLC Lite .gitignore block."""
+    block = render_managed_gitignore_block()
+    if not existing:
+        return f"{DEFAULT_GITIGNORE_TOP}\n{block}\n{DEFAULT_GITIGNORE_BOTTOM}"
+
+    begin = existing.find(GITIGNORE_BEGIN)
+    end = existing.find(GITIGNORE_END)
+    if begin != -1 and end != -1 and end > begin:
+        return f"{existing[:begin]}{block}{existing[end + len(GITIGNORE_END):]}"
+
+    prefix = existing if existing.endswith("\n") else f"{existing}\n"
+    return f"{prefix}\n{block}\n"
+
+
+def sync_gitignore(root: Path) -> str:
+    gi_path = root / ".gitignore"
+    existed = gi_path.is_file()
+    before = gi_path.read_text(encoding="utf-8") if existed else ""
+    after = render_gitignore(before)
+    if existed and after == before:
+        return ".gitignore managed block already up to date"
+    gi_path.write_text(after, encoding="utf-8")
+    if not existed:
+        return "created .gitignore (defaults + aidlc-lite managed block + user section)"
+    if GITIGNORE_BEGIN in before and GITIGNORE_END in before:
+        return "updated aidlc-lite managed block in .gitignore (user lines preserved)"
+    return "appended aidlc-lite managed block to existing .gitignore (user lines preserved)"
+
+
+def gitignore_status(root: Path) -> str:
+    gi_path = root / ".gitignore"
+    if not gi_path.is_file():
+        return "MISSING (.gitignore not found)"
+    text = gi_path.read_text(encoding="utf-8")
+    begin = text.find(GITIGNORE_BEGIN)
+    end = text.find(GITIGNORE_END)
+    if begin == -1 or end == -1 or end <= begin:
+        return "MISSING managed block (run --sync-gitignore)"
+    current_block = text[begin : end + len(GITIGNORE_END)]
+    if current_block == render_managed_gitignore_block():
+        return "UP TO DATE"
+    return "STALE (run --sync-gitignore)"
+
+
 def check_status(root: Path) -> Dict[str, Any]:
     cfg = read_json(root / ".agents" / "hooks" / "config.json")
     checks = {
@@ -234,6 +323,7 @@ def check_status(root: Path) -> Dict[str, Any]:
         "mode": cfg.get("mode", "advisory"),
         "hooks": cfg.get("hooks", {}),
         "harnesses": checks,
+        "gitignore": gitignore_status(root),
     }
 
 
@@ -245,8 +335,9 @@ def main(argv: List[str] | None = None) -> int:
         help=f"Harnesses to enable/uninstall: {', '.join(HARNESSES)}, or 'all'",
     )
     parser.add_argument("--mode", choices=VALID_MODES, help="Set hook mode in .agents/hooks/config.json")
+    parser.add_argument("--sync-gitignore", action="store_true", help="Safely create or update only the aidlc-lite managed block in .gitignore")
     parser.add_argument("--uninstall", action="store_true", help="Remove AI-DLC Lite hooks for target harnesses")
-    parser.add_argument("--status", action="store_true", help="Show active hook mode and installed harnesses")
+    parser.add_argument("--status", action="store_true", help="Show active hook mode, .gitignore state, and installed harnesses")
     args = parser.parse_args(argv)
 
     root = repo_root()
@@ -254,6 +345,9 @@ def main(argv: List[str] | None = None) -> int:
     if args.mode:
         set_mode(root, args.mode)
         print(f"Set AI-DLC Lite hook mode to: {args.mode}")
+
+    if args.sync_gitignore:
+        print(sync_gitignore(root))
 
     if args.targets:
         resolved: List[str] = []
@@ -273,9 +367,10 @@ def main(argv: List[str] | None = None) -> int:
             msg = uninstall_harness(root, h) if args.uninstall else install_harness(root, h)
             print(msg)
 
-    if args.status or (not args.mode and not args.targets):
+    if args.status or (not args.mode and not args.targets and not args.sync_gitignore):
         st = check_status(root)
         print(f"AI-DLC Lite Hook Mode: {st['mode']}")
+        print(f"Managed .gitignore   : {st['gitignore']}")
         for h, active in st["harnesses"].items():
             mark = "ENABLED" if active else "not enabled"
             print(f"  - {h:12s}: {mark}")
