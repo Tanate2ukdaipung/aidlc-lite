@@ -646,11 +646,32 @@ def hook_gate_readiness(root: Path, file_path: str, payload: Dict[str, Any], *, 
         phase, stage_file = find_stage_file(root, slug)
         if not phase or not stage_file or phase == "initialization":
             continue
-        # Reverse-engineering publishes into space-level codekb/, not record dir
-        if slug == "reverse-engineering":
-            continue
         stems = parse_stage_produces(stage_file)
         if not stems:
+            continue
+        if slug == "reverse-engineering":
+            codekb_root = root / "aidlc" / "spaces" / parts[2] / "codekb"
+            repo_dirs = (
+                [d for d in sorted(codekb_root.iterdir()) if d.is_dir()]
+                if codekb_root.is_dir()
+                else []
+            )
+            if not repo_dirs:
+                missing_summary.append(
+                    f"`reverse-engineering` missing CodeKB directory under `aidlc/spaces/{parts[2]}/codekb/<repo>/` "
+                    f"({len(stems)} required artifacts)"
+                )
+                continue
+            for rdir in repo_dirs:
+                missing_re = [
+                    produces_to_filename(stem)
+                    for stem in stems
+                    if not (rdir / produces_to_filename(stem)).is_file()
+                ]
+                if missing_re:
+                    missing_summary.append(
+                        f"`reverse-engineering` (`codekb/{rdir.name}`) missing: {', '.join(missing_re)}"
+                    )
             continue
         if slug == "build-and-test":
             excluded = BUILD_AND_TEST_STRATEGY_EXCLUDES.get(test_strategy, set())

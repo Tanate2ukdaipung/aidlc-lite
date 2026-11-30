@@ -454,6 +454,50 @@ class TestAidlcLiteHooks(unittest.TestCase):
         self.assertEqual(code2, 0)
         self.assertEqual(out2, {})
 
+    def test_gate_readiness_reverse_engineering_codekb(self) -> None:
+        shutil.copytree(REPO_ROOT / ".agents" / "workflows" / "stages", self.tmp / ".agents" / "workflows" / "stages")
+        state_file = self.record / "aidlc-state.md"
+        payload_re = {
+            "cwd": str(self.tmp),
+            "toolCall": {
+                "name": "edit_file",
+                "args": {"Path": str(state_file), "Replacement": "- [?] reverse-engineering — EXECUTE"},
+            },
+        }
+        # 1. No codekb/<repo>/ yet -> strict denies
+        c1, o1, _ = invoke_hook("antigravity", "pre-tool", payload_re, env_extra={"AIDLC_HOOK_MODE": "strict"})
+        self.assertEqual(c1, 0)
+        self.assertEqual(o1.get("decision"), "deny")
+        self.assertIn("missing CodeKB directory", o1.get("reason", ""))
+
+        # 2. Partial CodeKB (8 of 9 files) -> strict denies naming missing file
+        repo_kb = self.tmp / "aidlc" / "spaces" / "default" / "codekb" / "demo-repo"
+        repo_kb.mkdir(parents=True)
+        re_files = [
+            "business-overview.md",
+            "architecture.md",
+            "code-structure.md",
+            "api-documentation.md",
+            "component-inventory.md",
+            "technology-stack.md",
+            "dependencies.md",
+            "code-quality-assessment.md",
+            "reverse-engineering-timestamp.md",
+        ]
+        for fname in re_files[:-1]:
+            (repo_kb / fname).write_text(f"# {fname}\n## Summary\nOK\n", encoding="utf-8")
+
+        c2, o2, _ = invoke_hook("antigravity", "pre-tool", payload_re, env_extra={"AIDLC_HOOK_MODE": "strict"})
+        self.assertEqual(c2, 0)
+        self.assertEqual(o2.get("decision"), "deny")
+        self.assertIn("reverse-engineering-timestamp.md", o2.get("reason", ""))
+
+        # 3. All 9 CodeKB files present -> strict allows
+        (repo_kb / re_files[-1]).write_text("# Timestamp\n## Scope\nFull\n", encoding="utf-8")
+        c3, o3, _ = invoke_hook("antigravity", "pre-tool", payload_re, env_extra={"AIDLC_HOOK_MODE": "strict"})
+        self.assertEqual(c3, 0)
+        self.assertEqual(o3.get("decision"), "allow")
+
 
 if __name__ == "__main__":
     unittest.main()
