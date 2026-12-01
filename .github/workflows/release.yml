@@ -1,0 +1,122 @@
+name: Release AI-DLC Lite
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v0.4.0; leave blank to use version in .agents/hooks/config.json)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Test, Bundle & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run full unit test suite
+        run: python3 -m unittest discover -s .agents/hooks/tests -v
+
+      - name: Resolve release tag and version
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          from pathlib import Path
+
+          ref_type = os.environ.get("GITHUB_REF_TYPE", "")
+          ref_name = os.environ.get("GITHUB_REF_NAME", "")
+          input_tag = os.environ.get("INPUT_TAG", "").strip()
+
+          if ref_type == "tag" and ref_name:
+              tag = ref_name
+          elif input_tag:
+              tag = input_tag if input_tag.startswith("v") else f"v{input_tag}"
+          else:
+              ver = json.loads(Path(".agents/hooks/config.json").read_text(encoding="utf-8")).get("version", "0.4.0")
+              tag = f"v{ver.lstrip('v')}"
+
+          version = tag.lstrip("v")
+          print(f"tag={tag}")
+          print(f"version={version}")
+          PY
+
+      - name: Build and verify deterministic release bundle
+        run: python3 scripts/build_release.py --version "${{ steps.meta.outputs.version }}" --verify
+
+      - name: Generate release notes from CHANGELOG.md
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+
+          tag = os.environ["TAG"]
+          version = os.environ["VERSION"]
+          repo = os.environ["REPO"]
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8") if Path("CHANGELOG.md").is_file() else ""
+
+          m = re.search(
+              rf"(?ms)^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)",
+              changelog,
+          )
+          body = m.group(1).strip() if m else f"Release `{tag}` of AI-DLC Lite."
+
+          footer = (
+              "### Quick Install Into Any Repository\n"
+              "```bash\n"
+              f"# Remote one-liner (pinned to {tag}):\n"
+              f'AIDLC_REF="{tag}" curl -fsSL https://raw.githubusercontent.com/{repo}/{tag}/install.sh \\\n'
+              "  | bash -s -- /path/to/your-repo --verify\n\n"
+              "# Or install from the attached release bundle:\n"
+              f"python3 install.py --from-archive aidlc-lite-{tag}.tar.gz /path/to/your-repo --verify\n"
+              "```\n\n"
+              "### Verify Checksums\n"
+              "```bash\n"
+              "shasum -a 256 -c SHA256SUMS.txt\n"
+              "```\n"
+          )
+          Path("dist/RELEASE_NOTES.md").write_text(f"## AI-DLC Lite {tag}\n\n{body}\n\n{footer}", encoding="utf-8")
+          PY
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          ASSETS=(
+            "dist/aidlc-lite-${TAG}.tar.gz"
+            "dist/aidlc-lite-${TAG}.zip"
+            "dist/SHA256SUMS.txt"
+            "dist/manifest.json"
+          )
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ASSETS[@]}" --clobber
+            gh release edit "${TAG}" --title "AI-DLC Lite ${TAG}" --notes-file dist/RELEASE_NOTES.md --latest
+          else
+            gh release create "${TAG}" "${ASSETS[@]}" \
+              --title "AI-DLC Lite ${TAG}" \
+              --notes-file dist/RELEASE_NOTES.md \
+              --latest
+          fi
