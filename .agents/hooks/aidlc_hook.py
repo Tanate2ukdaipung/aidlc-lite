@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI-DLC Lite v0.2.0 — Universal Cross-Harness Hook Core (Python 3 stdlib only).
+AI-DLC Lite v0.4.0 — Universal Cross-Harness Hook Core (Python 3 stdlib only).
 
 Zero external dependencies (no Bun, no pip packages, no jq).
 Supports 8 industry agent harnesses:
@@ -25,6 +25,12 @@ import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+_HOOKS_DIR = str(Path(__file__).resolve().parent)
+if _HOOKS_DIR not in sys.path:
+    sys.path.insert(0, _HOOKS_DIR)
+
+from lib import audit_store, code_checks, unit_board, usage_ledger  # noqa: E402
 
 VALID_MODES = {"off", "advisory", "strict"}
 VALID_HARNESSES = {
@@ -170,9 +176,10 @@ def resolve_workspace_root(payload: Dict[str, Any]) -> Path:
     return script_repo
 
 
-def load_config(root: Path) -> Tuple[str, Dict[str, bool]]:
+def load_config(root: Path) -> Tuple[str, Dict[str, bool], Dict[str, Any]]:
     cfg_path = root / ".agents" / "hooks" / "config.json"
     mode = "advisory"
+    options: Dict[str, Any] = {"audit_sharding": True}
     hooks: Dict[str, bool] = {
         "session-resume": True,
         "audit-write": True,
@@ -181,6 +188,9 @@ def load_config(root: Path) -> Tuple[str, Dict[str, bool]]:
         "plan-approval-guard": True,
         "safety-guard": True,
         "checkpoint": True,
+        "code-checks": True,
+        "unit-scope": True,
+        "usage-tracking": True,
     }
     if cfg_path.is_file():
         try:
@@ -189,6 +199,8 @@ def load_config(root: Path) -> Tuple[str, Dict[str, bool]]:
                 cfg_mode = str(data.get("mode", mode)).lower().strip()
                 if cfg_mode in VALID_MODES:
                     mode = cfg_mode
+                if "audit_sharding" in data:
+                    options["audit_sharding"] = bool(data["audit_sharding"])
                 cfg_hooks = data.get("hooks")
                 if isinstance(cfg_hooks, dict):
                     for k, v in cfg_hooks.items():
@@ -200,13 +212,19 @@ def load_config(root: Path) -> Tuple[str, Dict[str, bool]]:
     if env_mode in VALID_MODES:
         mode = env_mode
 
+    env_shard = os.environ.get("AIDLC_AUDIT_SHARDING", "").lower().strip()
+    if env_shard in {"0", "false", "no", "off"}:
+        options["audit_sharding"] = False
+    elif env_shard in {"1", "true", "yes", "on"}:
+        options["audit_sharding"] = True
+
     disabled_raw = os.environ.get("AIDLC_DISABLE_HOOKS", "")
     for name in disabled_raw.split(","):
         cleaned = name.strip()
         if cleaned:
             hooks[cleaned] = False
 
-    return mode, hooks
+    return mode, hooks, options
 
 
 def detect_harness(harness: str, payload: Dict[str, Any]) -> str:
@@ -340,24 +358,20 @@ def parse_state_fields(state_path: Path) -> Dict[str, str]:
     return fields
 
 
-def append_audit_event(record_dir: Path, event: str, extra_fields: Dict[str, str]) -> None:
-    audit_path = record_dir / "audit.md"
-    lines = [
-        "---",
-        f"Timestamp: {utc_now_iso()}",
-        f"Event: {event}",
-    ]
+def append_audit_event(
+    root: Path,
+    record_dir: Path,
+    event: str,
+    extra_fields: Dict[str, str],
+    *,
+    sharding: bool = True,
+) -> None:
+    cleaned: Dict[str, str] = {}
     for k, v in extra_fields.items():
         if v:
-            single_line = " ".join(str(v).splitlines()).strip()
-            lines.append(f"{k}: {single_line}")
-    block = "\n".join(lines) + "\n"
+            cleaned[k] = " ".join(str(v).splitlines()).strip()
     try:
-        audit_path.parent.mkdir(parents=True, exist_ok=True)
-        with audit_path.open("a", encoding="utf-8") as fh:
-            if audit_path.stat().st_size > 0:
-                fh.write("\n")
-            fh.write(block)
+        audit_store.append_event(root, record_dir, event, cleaned, sharding=sharding)
     except Exception:
         pass
 
@@ -381,7 +395,7 @@ def to_rel_path(root: Path, raw_path: str) -> Optional[Path]:
 # ---------------------------------------------------------------------------
 
 
-def hook_session_resume(root: Path, payload: Dict[str, Any]) -> Optional[str]:
+def hook_session_resume(root: Path, payload: Dict[str, Any], *, sharding: bool = True) -> Optional[str]:
     space, intent, record_dir = resolve_active_record(root)
     if not record_dir or not intent:
         return None
@@ -401,9 +415,11 @@ def hook_session_resume(root: Path, payload: Dict[str, Any]) -> Optional[str]:
     source = str(payload.get("source") or "startup").lower()
     event_name = "SESSION_RESUMED" if source == "resume" else "SESSION_STARTED"
     append_audit_event(
+        root,
         record_dir,
         event_name,
         {"Source": source, "Space": space, "Intent": intent, "Current Stage": stage},
+        sharding=sharding,
     )
 
     recovery_note = ""
@@ -424,6 +440,8 @@ def hook_audit_and_sensors(
     file_path: str,
     run_audit: bool,
     run_sensors: bool,
+    *,
+    sharding: bool = True,
 ) -> List[str]:
     advisories: List[str] = []
     rel = to_rel_path(root, file_path)
@@ -441,15 +459,17 @@ def hook_audit_and_sensors(
     if not record_dir.is_dir():
         return advisories
 
-    # Ignore audit log and internal scratch breadcrumbs
-    if leaf == "audit.md" or leaf.startswith(".aidlc-"):
+    # Ignore audit log / shards and internal scratch breadcrumbs
+    if leaf == "audit.md" or (len(parts) >= 6 and parts[5] == "audit") or leaf.startswith(".aidlc-"):
         return advisories
 
     if run_audit:
         append_audit_event(
+            root,
             record_dir,
             "ARTIFACT_UPDATED",
             {"Path": rel.as_posix(), "Space": space, "Intent": intent},
+            sharding=sharding,
         )
 
     if not run_sensors:
@@ -761,7 +781,20 @@ def hook_safety_guard(command: str) -> Optional[str]:
     return None
 
 
-def hook_checkpoint(root: Path, event: str, payload: Dict[str, Any]) -> None:
+def hook_code_checks(root: Path, file_path: str) -> Optional[str]:
+    rel = to_rel_path(root, file_path)
+    if rel is None:
+        return None
+    if rel.parts and rel.parts[0] in ("aidlc", ".agents", ".git"):
+        return None
+    full_path = root / rel
+    if not full_path.is_file():
+        return None
+    results = code_checks.run_file_checks(root, full_path, timeout=8.0)
+    return code_checks.format_check_warnings(results)
+
+
+def hook_checkpoint(root: Path, event: str, payload: Dict[str, Any], *, sharding: bool = True) -> None:
     space, intent, record_dir = resolve_active_record(root)
     if not record_dir or not intent:
         return
@@ -772,9 +805,11 @@ def hook_checkpoint(root: Path, event: str, payload: Dict[str, Any]) -> None:
 
     if event == "pre-compact":
         append_audit_event(
+            root,
             record_dir,
             "SESSION_COMPACTED",
             {"Current Stage": stage, "Phase": phase, "Status": status},
+            sharding=sharding,
         )
         recovery_path = record_dir / ".aidlc-recovery.md"
         try:
@@ -803,16 +838,20 @@ def hook_checkpoint(root: Path, event: str, payload: Dict[str, Any]) -> None:
             or "subagent"
         )
         append_audit_event(
+            root,
             record_dir,
             "SUBAGENT_COMPLETED",
             {"Agent": agent, "Current Stage": stage},
+            sharding=sharding,
         )
     elif event == "session-end":
         reason = str(payload.get("reason") or "session_end")
         append_audit_event(
+            root,
             record_dir,
             "SESSION_ENDED",
             {"Reason": reason, "Current Stage": stage},
+            sharding=sharding,
         )
 
 
@@ -903,13 +942,14 @@ def format_and_exit(
 def run(harness_arg: str, event: str, payload: Dict[str, Any]) -> int:
     harness = detect_harness(harness_arg, payload)
     root = resolve_workspace_root(payload)
-    mode, enabled = load_config(root)
+    mode, enabled, options = load_config(root)
+    sharding = bool(options.get("audit_sharding", True))
 
     if mode == "off":
         return format_and_exit(harness, event)
 
     if event == "session-start":
-        ctx = hook_session_resume(root, payload) if enabled.get("session-resume", True) else None
+        ctx = hook_session_resume(root, payload, sharding=sharding) if enabled.get("session-resume", True) else None
         return format_and_exit(harness, event, context=ctx)
 
     if event == "pre-tool":
@@ -926,6 +966,11 @@ def run(harness_arg: str, event: str, payload: Dict[str, Any]) -> int:
             if w:
                 warnings.append(w)
 
+        if enabled.get("unit-scope", True) and is_write_tool(tool_name, file_path):
+            w = unit_board.check_unit_scope(root, file_path)
+            if w:
+                warnings.append(w)
+
         if enabled.get("gate-readiness", True) and is_write_tool(tool_name, file_path):
             w = hook_gate_readiness(root, file_path, payload, from_disk=False)
             if w:
@@ -939,6 +984,9 @@ def run(harness_arg: str, event: str, payload: Dict[str, Any]) -> int:
         return format_and_exit(harness, event)
 
     if event == "post-tool":
+        if enabled.get("usage-tracking", True):
+            usage_ledger.fold_transcript(root, harness, payload)
+
         tool_name, file_path, _ = normalize_tool_payload(payload)
         if is_write_tool(tool_name, file_path):
             advisories = hook_audit_and_sensors(
@@ -946,18 +994,25 @@ def run(harness_arg: str, event: str, payload: Dict[str, Any]) -> int:
                 file_path,
                 run_audit=enabled.get("audit-write", True),
                 run_sensors=enabled.get("advisory-sensors", True),
+                sharding=sharding,
             )
             if enabled.get("gate-readiness", True):
                 gw = hook_gate_readiness(root, file_path, payload, from_disk=True)
                 if gw:
                     advisories.append(f"[AI-DLC Lite advisory] {gw}")
+            if enabled.get("code-checks", True):
+                cw = hook_code_checks(root, file_path)
+                if cw:
+                    advisories.append(f"[{cw}]")
             if advisories:
                 return format_and_exit(harness, event, advisory=" ".join(advisories))
         return format_and_exit(harness, event)
 
     if event in ("pre-compact", "subagent-stop", "session-end"):
+        if event == "session-end" and enabled.get("usage-tracking", True):
+            usage_ledger.fold_transcript(root, harness, payload)
         if enabled.get("checkpoint", True):
-            hook_checkpoint(root, event, payload)
+            hook_checkpoint(root, event, payload, sharding=sharding)
         return format_and_exit(harness, event)
 
     return format_and_exit(harness, event)

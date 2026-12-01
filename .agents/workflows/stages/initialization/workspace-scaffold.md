@@ -47,9 +47,11 @@ artifacts.
 
 Ensure-exists the space-level shared directories:
 - `aidlc/spaces/<space>/memory/` (layered org/team/project/phase rules)
-- `aidlc/spaces/<space>/knowledge/` (free-form team/domain knowledge; empty at bootstrap)
+- `aidlc/spaces/<space>/knowledge/` (free-form team/domain knowledge, `documents/` originals, and tool-owned `documentkb/` catalog)
 - `aidlc/spaces/<space>/codekb/` (per-repo brownfield RE stores)
 - `<record>/verification/` (scope-independent verification directory under `<record> = aidlc/spaces/<space>/intents/<YYMMDD>-<label>/`)
+- `<record>/audit/` (per-clone audit shards `audit/<host>-<clone>.md` when `audit_sharding: true` — read chronologically alongside any legacy `<record>/audit.md` via `python3 .agents/hooks/aidlc_cli.py audit replay`)
+- Optional `aidlc/repos.json` (for multi-repo workspaces — synchronized via `python3 .agents/hooks/aidlc_cli.py workspace sync`)
 
 A team adds its own markdown under `aidlc/spaces/<space>/knowledge/` over time;
 the directory is a sibling of `memory/`, `codekb/`, and `intents/`, so domain

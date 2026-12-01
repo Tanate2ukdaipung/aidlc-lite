@@ -48,6 +48,11 @@ build/
 aidlc/active-space
 aidlc/spaces/*/intents/active-intent
 aidlc/spaces/*/intents/*/.aidlc-*
+aidlc/.aidlc-clone-id
+aidlc/.aidlc-unit-scope.json
+aidlc/.aidlc-usage.jsonl
+aidlc/.aidlc-usage-offsets.json
+aidlc/spaces/*/knowledge/documentkb/.journal/
 aidlc/diagnostics/
 # <<< aidlc-lite managed <<<
 

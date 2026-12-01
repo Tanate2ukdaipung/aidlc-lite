@@ -21,7 +21,7 @@ Invoke `/aidlc` (or ask the agent to run the `aidlc` skill) followed by what you
 - `/aidlc --review <adversarial|advisory|none>` — Override stage review intensity.
 - `/aidlc compose "<task>"` — Propose a tailored stage plan (stops for approval before changing the workflow).
 - `/aidlc --doctor` — Validate workspace files and active workflow state.
-- `/aidlc --version` — Print the AI-DLC Lite version (`0.3.0`, based on AI-DLC v2.7.0 methodology).
+- `/aidlc --version` — Print the AI-DLC Lite version (`0.4.0`, based on AI-DLC v2.7.0 methodology).
 
 You can also invoke any stage directly via its skill (e.g., `/aidlc-requirements-analysis`, `/aidlc-domain-design`, `/aidlc-code-generation`) or scope shortcut (`/aidlc-express`, `/aidlc-feature`, `/aidlc-bugfix`, `/aidlc-mvp`, `/aidlc-security-patch`).
 
@@ -32,7 +32,7 @@ You can also invoke any stage directly via its skill (e.g., `/aidlc-requirements
 | `AGENTS.md` / `CLAUDE.md` | Universal cross-harness entrypoints |
 | `.agents/rules/` | Always-on AI-DLC Lite core rules and layered memory loader |
 | `.agents/skills/` | Agent Skills open standard (`aidlc` orchestrator + scope, utility, and stage-runner skills) |
-| `.agents/hooks/` | Optional zero-Bun Python 3 universal hooks (`aidlc_hook.py`, `config.json`, 8 harness adapters, `enable.py`) |
+| `.agents/hooks/` | Optional zero-Bun Python 3 universal hooks & team-scale CLI (`aidlc_hook.py`, `aidlc_cli.py`, `lib/`, `config.json`, `model-rates.json`, 8 harness adapters, `enable.py`) |
 | `.agents/workflows/` | Pure-Markdown workflow definitions: `conductor.md`, `scope-matrix.md`, `scopes/`, `protocols/`, `stages/`, `agents/`, `knowledge/`, `sensors/` |
 | `aidlc/` | Harness-neutral workspace record: layered memory (`spaces/<space>/memory/`), team knowledge, codekb, and per-intent artifacts (`spaces/<space>/intents/<slug>/`) |
 

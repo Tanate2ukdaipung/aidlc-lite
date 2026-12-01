@@ -50,7 +50,7 @@ Before planning or generating code, resolve the active Testing Posture from `aid
 ### Part 2 — Generation & Verification (After Explicit Plan Approval)
 1. Record `[Answer]: Approve Plan` in `code-generation-questions.md` and append `GATE_APPROVED` (noting `Plan Approval`) to `audit.md`.
 2. Execute the approved plan step by step following the active Testing Posture and project code style (`org.md`/`team.md`) — delegating to `aidlc-developer-agent` via native subagent when the harness supports subagents.
-3. Run the project's formatter, linter (`sensors/aidlc-linter.md`), type-checker (`sensors/aidlc-type-check.md`), and unit tests.
+3. Run the project's formatter, linter (`sensors/aidlc-linter.md`), type-checker (`sensors/aidlc-type-check.md`), and unit tests — or run `python3 .agents/hooks/aidlc_cli.py checks` to execute all auto-detected linters and type-checkers across the workspace before opening the gate.
 4. Write `<record>/construction/[<unit>/]code-generation/code-summary.md` documenting files changed, requirements/units traced, test results, and any deviations logged in `memory.md`.
 5. Write `<record>/construction/[<unit>/]code-generation/traceability.json` mapping every implemented requirement/story ID to an existing workspace file path:
 
@@ -74,10 +74,15 @@ In `build-and-test`, always create every required `produces:` deliverable (conci
 
 ---
 
-## 4. Branching & Optional Git Worktrees
+## 4. Branching, Unit Claims & Optional Git Worktrees
 
-AI-DLC Lite uses standard Git commands directly (no Bun worktree wrapper required):
+AI-DLC Lite uses standard Git commands directly (no Bun worktree wrapper required), with an optional zero-dependency Python helper (`aidlc_cli.py units`) for multi-team parallel Construction:
 - Follow the team's affirmed branching strategy in `org.md`/`team.md` (default: trunk-based development with short-lived Bolt branches merged into `main`).
+- For parallel multi-developer Units, coordinate via `<record>/units-claims.json`:
+  - `python3 .agents/hooks/aidlc_cli.py units board` — render derived `Unit × Stage` Markdown progress table.
+  - `python3 .agents/hooks/aidlc_cli.py units claim <unit> --owner <name> [--worktree] [--base main]` — claim an unclaimed unit (refuses conflicts unless `--force`) and optionally create a git worktree stamped with gitignored `aidlc/.aidlc-unit-scope.json` (which enables the `unit-scope` hook guard).
+  - `python3 .agents/hooks/aidlc_cli.py units release <unit>` — release a claim.
+  - `python3 .agents/hooks/aidlc_cli.py units merge <unit> [--strategy squash|merge] [--target main]` — verify clean worktree & merge after gate approval.
 - For parallel or isolated Bolt work, you may optionally use `git checkout -b bolt/<bolt-slug>` or `git worktree add ../<repo>-<bolt-slug> -b bolt/<bolt-slug> main`, and after approval merge via `git merge --squash bolt/<bolt-slug>`.
 - Never force-push or push to a remote unless the user explicitly asks.
 

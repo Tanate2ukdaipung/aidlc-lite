@@ -42,6 +42,18 @@ def invoke_hook(
     return proc.returncode, out, proc.stderr
 
 
+def read_all_audit_text(record_dir: Path) -> str:
+    parts: list[str] = []
+    legacy = record_dir / "audit.md"
+    if legacy.is_file():
+        parts.append(legacy.read_text(encoding="utf-8"))
+    shards_dir = record_dir / "audit"
+    if shards_dir.is_dir():
+        for shard in sorted(shards_dir.glob("*.md")):
+            parts.append(shard.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
 class TestAidlcLiteHooks(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="aidlc-lite-hook-test-"))
@@ -112,7 +124,7 @@ class TestAidlcLiteHooks(unittest.TestCase):
             self.assertIn("demo-20261129", msg, f"{harness} missing intent in resume context")
             self.assertIn("code-generation", msg, f"{harness} missing stage in resume context")
 
-        audit_text = (self.record / "audit.md").read_text(encoding="utf-8")
+        audit_text = read_all_audit_text(self.record)
         self.assertIn("Event: SESSION_STARTED", audit_text)
         self.assertIn("Event: SESSION_RESUMED", audit_text)
 
@@ -135,7 +147,7 @@ class TestAidlcLiteHooks(unittest.TestCase):
         self.assertIn("unresolved placeholder", ctx)
         self.assertIn("FR/NFR", ctx)
 
-        audit_text = (self.record / "audit.md").read_text(encoding="utf-8")
+        audit_text = read_all_audit_text(self.record)
         self.assertIn("Event: ARTIFACT_UPDATED", audit_text)
 
         # Clean deliverable produces no sensor warnings
@@ -256,7 +268,7 @@ class TestAidlcLiteHooks(unittest.TestCase):
         code3, _, _ = invoke_hook("claude", "session-end", {"cwd": str(self.tmp), "reason": "exit"})
         self.assertEqual(code3, 0)
 
-        audit = (self.record / "audit.md").read_text(encoding="utf-8")
+        audit = read_all_audit_text(self.record)
         self.assertIn("Event: SESSION_COMPACTED", audit)
         self.assertIn("Event: SUBAGENT_COMPLETED", audit)
         self.assertIn("Event: SESSION_ENDED", audit)

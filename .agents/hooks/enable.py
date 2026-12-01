@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI-DLC Lite v0.2.0 — Safe Cross-Harness Hook Activator.
+AI-DLC Lite v0.4.0 — Safe Cross-Harness Hook Activator.
 
 Installs, merges, configures, checks, or uninstalls AI-DLC Lite hooks for any
 combination of the 8 supported industry harnesses without clobbering existing
@@ -47,6 +47,11 @@ MANAGED_GITIGNORE_LINES = (
     "aidlc/active-space",
     "aidlc/spaces/*/intents/active-intent",
     "aidlc/spaces/*/intents/*/.aidlc-*",
+    "aidlc/.aidlc-clone-id",
+    "aidlc/.aidlc-unit-scope.json",
+    "aidlc/.aidlc-usage.jsonl",
+    "aidlc/.aidlc-usage-offsets.json",
+    "aidlc/spaces/*/knowledge/documentkb/.journal/",
     "aidlc/diagnostics/",
 )
 DEFAULT_GITIGNORE_TOP = """# ============================================================================
@@ -258,13 +263,38 @@ def set_mode(root: Path, mode: str) -> None:
     write_json(cfg_path, cfg)
 
 
-def render_managed_gitignore_block() -> str:
-    return "\n".join([GITIGNORE_BEGIN, *MANAGED_GITIGNORE_LINES, GITIGNORE_END])
+def _managed_repo_gitignore_lines(root: Path | None) -> List[str]:
+    if root is None:
+        return []
+    repos_path = root / "aidlc" / "repos.json"
+    if not repos_path.is_file():
+        return []
+    try:
+        data = json.loads(repos_path.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    repos = data.get("repos") if isinstance(data, dict) else None
+    if not isinstance(repos, list):
+        return []
+    names: List[str] = []
+    for entry in repos:
+        if isinstance(entry, dict):
+            name = str(entry.get("name", "")).strip().strip("/")
+            if name and "/" not in name and name not in {".", ".."} and name not in names:
+                names.append(name)
+    if not names:
+        return []
+    return ["# Multi-repo sibling checkouts (from aidlc/repos.json)", *[f"/{n}/" for n in names]]
 
 
-def render_gitignore(existing: str) -> str:
+def render_managed_gitignore_block(root: Path | None = None) -> str:
+    extra = _managed_repo_gitignore_lines(root)
+    return "\n".join([GITIGNORE_BEGIN, *MANAGED_GITIGNORE_LINES, *extra, GITIGNORE_END])
+
+
+def render_gitignore(existing: str, root: Path | None = None) -> str:
     """Idempotently inject or update only the managed AI-DLC Lite .gitignore block."""
-    block = render_managed_gitignore_block()
+    block = render_managed_gitignore_block(root)
     if not existing:
         return f"{DEFAULT_GITIGNORE_TOP}\n{block}\n{DEFAULT_GITIGNORE_BOTTOM}"
 
@@ -281,7 +311,7 @@ def sync_gitignore(root: Path) -> str:
     gi_path = root / ".gitignore"
     existed = gi_path.is_file()
     before = gi_path.read_text(encoding="utf-8") if existed else ""
-    after = render_gitignore(before)
+    after = render_gitignore(before, root=root)
     if existed and after == before:
         return ".gitignore managed block already up to date"
     gi_path.write_text(after, encoding="utf-8")
@@ -302,7 +332,7 @@ def gitignore_status(root: Path) -> str:
     if begin == -1 or end == -1 or end <= begin:
         return "MISSING managed block (run --sync-gitignore)"
     current_block = text[begin : end + len(GITIGNORE_END)]
-    if current_block == render_managed_gitignore_block():
+    if current_block == render_managed_gitignore_block(root):
         return "UP TO DATE"
     return "STALE (run --sync-gitignore)"
 

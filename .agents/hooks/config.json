@@ -1,6 +1,7 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "mode": "advisory",
+  "audit_sharding": true,
   "hooks": {
     "session-resume": true,
     "audit-write": true,
@@ -8,6 +9,9 @@
     "gate-readiness": true,
     "plan-approval-guard": true,
     "safety-guard": true,
-    "checkpoint": true
+    "checkpoint": true,
+    "code-checks": true,
+    "unit-scope": true,
+    "usage-tracking": true
   }
 }

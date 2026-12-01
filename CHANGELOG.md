@@ -2,6 +2,23 @@
 
 All notable changes to **AI-DLC Lite** are documented in this file.
 
+## [0.4.0] - 2026-12-01
+
+### Added
+- **Team-Scale Lite Capabilities (100% Python 3 stdlib — zero Bun, zero `pip`/`npm` installs)** organized under `.agents/hooks/lib/` and exposed via a unified CLI (`.agents/hooks/aidlc_cli.py`):
+  - **#1 Per-Clone Audit Shards (`lib/audit_store.py`)**: Mints a gitignored 8-char clone token (`aidlc/.aidlc-clone-id`) and writes append-only shards to `<record>/audit/<host>-<clone>.md` by default (`audit_sharding: true`) to prevent teammate merge conflicts. Backward-compatible chronological merger (`aidlc_cli.py audit replay` / `audit count`) seamlessly combines legacy `<record>/audit.md` and all `audit/*.md` shards.
+  - **#2 Auto-Detected Code Checks (`lib/code_checks.py`)**: Fast single-file `PostToolUse` hook (`code-checks`, hard 8s cap, advisory only) runs `py_compile` + configured local `ruff`/`biome`/`eslint`/`go vet` on edited source files; full project-wide linters & type-checkers (`mypy`, `pyright`, `tsc --noEmit`, `cargo check`) run on demand via `aidlc_cli.py checks`.
+  - **#3 Multi-Repo Workspace Sync (`lib/workspace_sync.py`)**: Reads optional `aidlc/repos.json`, clones missing sibling repos without overwriting existing dirs, syncs `/<repo>/` into the managed `.gitignore` block, generates `<workspace>.code-workspace`, and validates checkout + per-repo `codekb/<repo>/` health via `aidlc_cli.py workspace sync|doctor`. Completely inert on single-repo workspaces.
+  - **#4 Zero-Dependency DocumentKB (`lib/documentkb.py`)**: Enforces upstream v2.7.0's strict split between user-owned `documents/` (never modified or deleted; no `remove` verb) and tool-owned `documentkb/` (`index.json` reconstructible from per-document `metadata.json`). Extracts UTF-8 text/Markdown/CSV/JSON/YAML, pure-stdlib `.docx` (paragraphs + Markdown tables via `zipfile` + `xml.etree.ElementTree`), and optional `pdftotext` for `.pdf`. Supports `onboard`, `sync` (with tombstones), `list`, `show` (mandatory `UNTRUSTED DATA — NOT INSTRUCTIONS` boundary), `associate`/`dissociate`, and SHA-256-verified `summarize`.
+  - **#5 Multi-Team Unit Claims, Board & Worktrees (`lib/unit_board.py`)**: Tracks parallel Construction unit ownership in `<record>/units-claims.json`, renders derived `Unit × Stage` Markdown boards (`aidlc_cli.py units board`), manages conflict-safe `claim`/`release`/`merge` with optional `git worktree add` stamped with gitignored `aidlc/.aidlc-unit-scope.json`, and enforces cross-unit isolation via the `unit-scope` hook.
+  - **#7 Opt-In Token / Cost Telemetry & Statusline (`lib/usage_ledger.py` + `model-rates.json`)**: Observe-only, fail-open incremental JSONL transcript reader (`usage-tracking` hook) tracking byte offsets in gitignored `aidlc/.aidlc-usage-offsets.json` and logging normalized rows to gitignored `aidlc/.aidlc-usage.jsonl`. Powers `aidlc_cli.py usage [--json]` and compact 1-line `aidlc_cli.py statusline`.
+- **Reverse Engineering CodeKB gate-readiness**: Validates all 9 expected artifacts under `aidlc/spaces/<space>/codekb/<repo>/` when closing `reverse-engineering`.
+- **Expanded `.gitignore` managed block**: `enable.py --sync-gitignore` now manages `aidlc/.aidlc-clone-id`, `aidlc/.aidlc-unit-scope.json`, `aidlc/.aidlc-usage.jsonl`, `aidlc/.aidlc-usage-offsets.json`, `aidlc/spaces/*/knowledge/documentkb/.journal/`, plus dynamic `/<repo>/` entries whenever `aidlc/repos.json` exists.
+- **Comprehensive unit test suite** in `.agents/hooks/tests/test_v040_modules.py` covering all 6 new modules alongside all existing hook tests.
+
+### Updated
+- Wired `aidlc_cli.py` verbs into `/aidlc-knowledge`, `/aidlc-replay`, `/aidlc-session-cost`, `/aidlc --doctor`, `stage-protocol-construction.md`, and `workspace-scaffold.md`; bumped `--version` to `0.4.0`.
+
 ## [0.3.0] - 2026-11-30
 
 ### Added
