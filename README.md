@@ -88,9 +88,12 @@ python3 install.py --from-archive dist/aidlc-lite-v0.4.0.tar.gz /path/to/your-re
 python3 install.py /path/to/your-repo --dry-run
 python3 install.py /path/to/your-repo --uninstall
 
-# 4. Remote one-liner (once published to a GitHub repo)
-AIDLC_REPO="your-org/aidlc-lite" AIDLC_REF="v0.4.0" \
-  curl -fsSL "https://raw.githubusercontent.com/${AIDLC_REPO}/${AIDLC_REF}/install.sh" \
+# 4. Remote one-liner from GitHub
+curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/main/install.sh \
+  | bash -s -- /path/to/your-repo --verify
+
+# Or pin a specific release tag:
+AIDLC_REF="v0.4.0" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.4.0/install.sh \
   | bash -s -- /path/to/your-repo --verify
 ```
 

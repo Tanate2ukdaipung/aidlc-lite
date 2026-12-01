@@ -4,10 +4,10 @@
 # Local / extracted bundle usage:
 #   ./install.sh /path/to/target-repo [--harness claude cursor] [--mode advisory] [--verify]
 #
-# Remote usage (once pushed to a git host):
-#   AIDLC_REPO="your-org/aidlc-lite" AIDLC_REF="v0.4.0" \
-#     curl -fsSL "https://raw.githubusercontent.com/${AIDLC_REPO}/${AIDLC_REF}/install.sh" \
+# Remote usage:
+#   curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/main/install.sh \
 #     | bash -s -- /path/to/target-repo --verify
+#   (Override repo/ref with AIDLC_REPO="owner/repo" AIDLC_REF="v0.4.0")
 set -euo pipefail
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -26,15 +26,11 @@ if [[ -n "${SCRIPT_DIR}" && -f "${SCRIPT_DIR}/install.py" && -d "${SCRIPT_DIR}/.
 fi
 
 # 2. Remote curl|bash mode: download release archive and run bundled install.py
-REPO="${AIDLC_REPO:-}"
+REPO="${AIDLC_REPO:-Tanate2ukdaipung/aidlc-lite}"
 REF="${AIDLC_REF:-main}"
 ARCHIVE_URL="${AIDLC_ARCHIVE_URL:-}"
 
 if [[ -z "${ARCHIVE_URL}" ]]; then
-  if [[ -z "${REPO}" ]]; then
-    echo "Error: set AIDLC_REPO=\"owner/repo\" (or AIDLC_ARCHIVE_URL=\"https://...\") when running remotely." >&2
-    exit 1
-  fi
   if [[ "${REF}" == v* ]]; then
     ARCHIVE_URL="https://github.com/${REPO}/archive/refs/tags/${REF}.tar.gz"
   else
