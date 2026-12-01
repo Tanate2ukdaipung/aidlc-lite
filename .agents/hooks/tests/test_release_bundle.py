@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Unit tests for AI-DLC Lite release bundle builder and safe repo installer."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+BUILD_SCRIPT = REPO_ROOT / "scripts" / "build_release.py"
+INSTALL_SCRIPT = REPO_ROOT / "install.py"
+INSTALL_SH = REPO_ROOT / "install.sh"
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+class TestReleaseBundleAndInstaller(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp(prefix="aidlc-release-test-"))
+        self.dist_dir = self.tmp / "dist"
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_build_release_archives_checksums_and_hygiene(self) -> None:
+        res = subprocess.run(
+            [sys.executable, str(BUILD_SCRIPT), "--output-dir", str(self.dist_dir), "--verify"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + "\n" + res.stderr)
+
+        manifest = json.loads((self.dist_dir / "manifest.json").read_text(encoding="utf-8"))
+        tag = manifest["tag"]
+        tar_path = self.dist_dir / f"aidlc-lite-{tag}.tar.gz"
+        zip_path = self.dist_dir / f"aidlc-lite-{tag}.zip"
+        sums_path = self.dist_dir / "SHA256SUMS.txt"
+
+        self.assertTrue(tar_path.is_file())
+        self.assertTrue(zip_path.is_file())
+        self.assertTrue(sums_path.is_file())
+
+        # Verify SHA256SUMS matches actual archives
+        sums_text = sums_path.read_text(encoding="utf-8")
+        self.assertIn(f"{sha256_file(tar_path)}  {tar_path.name}", sums_text)
+        self.assertIn(f"{sha256_file(zip_path)}  {zip_path.name}", sums_text)
+
+        # Verify clean archive contents (has install.py, install.sh, .agents/; zero forbidden files)
+        with tarfile.open(tar_path, "r:gz") as tf:
+            names = tf.getnames()
+        self.assertIn(f"aidlc-lite-{tag}/install.py", names)
+        self.assertIn(f"aidlc-lite-{tag}/install.sh", names)
+        self.assertIn(f"aidlc-lite-{tag}/.agents/hooks/aidlc_cli.py", names)
+        self.assertIn(f"aidlc-lite-{tag}/aidlc/spaces/default/memory/org.md", names)
+        for name in names:
+            self.assertNotIn("__pycache__", name)
+            self.assertNotIn("test-workspace", name)
+            self.assertNotIn(".DS_Store", name)
+            self.assertNotIn("/intents/", name)
+
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            znames = zf.namelist()
+        self.assertEqual(sorted(names), sorted(znames))
+
+    def test_install_greenfield_from_zip_and_uninstall(self) -> None:
+        # Build archives
+        r_b = subprocess.run(
+            [sys.executable, str(BUILD_SCRIPT), "--output-dir", str(self.dist_dir)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_b.returncode, 0, r_b.stderr)
+        manifest = json.loads((self.dist_dir / "manifest.json").read_text(encoding="utf-8"))
+        zip_path = self.dist_dir / f"aidlc-lite-{manifest['tag']}.zip"
+
+        target = self.tmp / "greenfield"
+        target.mkdir()
+
+        # Dry run writes nothing
+        r_dry = subprocess.run(
+            [sys.executable, str(INSTALL_SCRIPT), "--from-archive", str(zip_path), str(target), "--dry-run"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_dry.returncode, 0, r_dry.stderr)
+        self.assertFalse((target / ".agents").exists())
+
+        # Real install with claude harness + strict mode + verify
+        r_in = subprocess.run(
+            [
+                sys.executable,
+                str(INSTALL_SCRIPT),
+                "--from-archive",
+                str(zip_path),
+                str(target),
+                "--harness",
+                "claude",
+                "--mode",
+                "strict",
+                "--verify",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_in.returncode, 0, r_in.stdout + "\n" + r_in.stderr)
+        self.assertTrue((target / "AGENTS.md").is_file())
+        self.assertTrue((target / "CLAUDE.md").is_file())
+        self.assertTrue((target / ".claude" / "settings.json").is_file())
+        self.assertTrue((target / ".agents" / ".aidlc-lite-version").is_file())
+        self.assertTrue((target / "aidlc" / "spaces" / "default" / "memory" / "org.md").is_file())
+        cfg = json.loads((target / ".agents" / "hooks" / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(cfg["mode"], "strict")
+
+        # Uninstall removes .agents/ AI-DLC files & managed blocks, preserves aidlc/
+        r_un = subprocess.run(
+            [sys.executable, str(INSTALL_SCRIPT), str(target), "--uninstall"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_un.returncode, 0, r_un.stderr)
+        self.assertFalse((target / ".agents" / "hooks").exists())
+        self.assertFalse((target / ".agents" / "workflows").exists())
+        self.assertTrue((target / "aidlc" / "spaces" / "default" / "memory" / "org.md").is_file())
+
+    def test_install_brownfield_preserves_user_files_and_is_idempotent(self) -> None:
+        target = self.tmp / "brownfield"
+        (target / ".agents").mkdir(parents=True)
+        (target / "aidlc" / "spaces" / "default" / "memory").mkdir(parents=True)
+
+        # Seed brownfield custom files
+        (target / "AGENTS.md").write_text("# My Repo Instructions\nDo not delete.\n", encoding="utf-8")
+        (target / "CLAUDE.md").write_text("# My Claude Notes\nKeep custom instructions.\n", encoding="utf-8")
+        (target / ".gitignore").write_text("my-secret-dir/\n", encoding="utf-8")
+        (target / "aidlc" / "spaces" / "default" / "memory" / "project.md").write_text(
+            "# Team Custom Project Rules\nRule X.\n", encoding="utf-8"
+        )
+        (target / ".agents" / "hooks.json").write_text(
+            json.dumps({"my-custom-hook": {"PreToolUse": []}}, indent=2) + "\n", encoding="utf-8"
+        )
+
+        # Install via local install.sh wrapper
+        r1 = subprocess.run(
+            ["bash", str(INSTALL_SH), str(target), "--mode", "strict", "--verify"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r1.returncode, 0, r1.stdout + "\n" + r1.stderr)
+
+        # Verify all user content preserved
+        agents_txt = (target / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("# My Repo Instructions\nDo not delete.", agents_txt)
+        self.assertIn("<!-- >>> aidlc-lite managed", agents_txt)
+
+        claude_txt = (target / "CLAUDE.md").read_text(encoding="utf-8")
+        self.assertIn("# My Claude Notes\nKeep custom instructions.", claude_txt)
+        self.assertIn("@AGENTS.md", claude_txt)
+
+        gi_txt = (target / ".gitignore").read_text(encoding="utf-8")
+        self.assertTrue(gi_txt.startswith("my-secret-dir/\n"))
+        self.assertIn("# >>> aidlc-lite managed", gi_txt)
+
+        self.assertEqual(
+            (target / "aidlc" / "spaces" / "default" / "memory" / "project.md").read_text(encoding="utf-8"),
+            "# Team Custom Project Rules\nRule X.\n",
+        )
+        # Missing template files (like org.md) were still seeded
+        self.assertTrue((target / "aidlc" / "spaces" / "default" / "memory" / "org.md").is_file())
+
+        hooks_json = json.loads((target / ".agents" / "hooks.json").read_text(encoding="utf-8"))
+        self.assertIn("my-custom-hook", hooks_json)
+        self.assertIn("aidlc-lite", hooks_json)
+
+        # Upgrade re-install preserves mode=strict and does not duplicate managed blocks
+        r2 = subprocess.run(
+            [sys.executable, str(INSTALL_SCRIPT), str(target)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r2.returncode, 0, r2.stderr)
+        agents_txt2 = (target / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertEqual(agents_txt2.count("<!-- >>> aidlc-lite managed"), 1)
+        cfg2 = json.loads((target / ".agents" / "hooks" / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(cfg2["mode"], "strict")
+
+        # Uninstall strips ONLY managed blocks and keeps user content intact
+        r_un = subprocess.run(
+            [sys.executable, str(INSTALL_SCRIPT), str(target), "--uninstall"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_un.returncode, 0, r_un.stderr)
+        self.assertEqual(
+            (target / "AGENTS.md").read_text(encoding="utf-8"),
+            "# My Repo Instructions\nDo not delete.\n",
+        )
+        self.assertEqual(
+            (target / ".gitignore").read_text(encoding="utf-8"),
+            "my-secret-dir/\n",
+        )
+        hooks_after = json.loads((target / ".agents" / "hooks.json").read_text(encoding="utf-8"))
+        self.assertIn("my-custom-hook", hooks_after)
+        self.assertNotIn("aidlc-lite", hooks_after)
+
+
+if __name__ == "__main__":
+    unittest.main()

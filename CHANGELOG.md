@@ -14,7 +14,10 @@ All notable changes to **AI-DLC Lite** are documented in this file.
   - **#7 Opt-In Token / Cost Telemetry & Statusline (`lib/usage_ledger.py` + `model-rates.json`)**: Observe-only, fail-open incremental JSONL transcript reader (`usage-tracking` hook) tracking byte offsets in gitignored `aidlc/.aidlc-usage-offsets.json` and logging normalized rows to gitignored `aidlc/.aidlc-usage.jsonl`. Powers `aidlc_cli.py usage [--json]` and compact 1-line `aidlc_cli.py statusline`.
 - **Reverse Engineering CodeKB gate-readiness**: Validates all 9 expected artifacts under `aidlc/spaces/<space>/codekb/<repo>/` when closing `reverse-engineering`.
 - **Expanded `.gitignore` managed block**: `enable.py --sync-gitignore` now manages `aidlc/.aidlc-clone-id`, `aidlc/.aidlc-unit-scope.json`, `aidlc/.aidlc-usage.jsonl`, `aidlc/.aidlc-usage-offsets.json`, `aidlc/spaces/*/knowledge/documentkb/.journal/`, plus dynamic `/<repo>/` entries whenever `aidlc/repos.json` exists.
-- **Comprehensive unit test suite** in `.agents/hooks/tests/test_v040_modules.py` covering all 6 new modules alongside all existing hook tests.
+- **Safe Repo Installer & Release Bundle Builder**:
+  - `install.py` and `install.sh`: non-destructive installer/upgrader supporting local clones, `.tar.gz`/`.zip` release archives (`--from-archive`), and remote `curl | bash` (`AIDLC_REPO`/`AIDLC_REF`). Preserves brownfield `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `.agents/hooks.json`, hook `config.json` mode, and all `aidlc/` user memory/intents; supports `--dry-run`, `--harness`, `--mode`, `--verify`, and `--uninstall`.
+  - `scripts/build_release.py`: deterministic Python 3 stdlib release bundler producing `dist/aidlc-lite-v0.4.0.tar.gz`, `dist/aidlc-lite-v0.4.0.zip`, `dist/SHA256SUMS.txt`, and `dist/manifest.json` strictly from clean payload files with `--verify` smoke testing.
+- **Comprehensive unit test suite** in `.agents/hooks/tests/test_v040_modules.py` and `.agents/hooks/tests/test_release_bundle.py` covering all 6 new modules, the installer, and release bundling alongside all existing hook tests.
 
 ### Updated
 - Wired `aidlc_cli.py` verbs into `/aidlc-knowledge`, `/aidlc-replay`, `/aidlc-session-cost`, `/aidlc --doctor`, `stage-protocol-construction.md`, and `workspace-scaffold.md`; bumped `--version` to `0.4.0`.

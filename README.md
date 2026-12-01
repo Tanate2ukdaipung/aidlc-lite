@@ -71,9 +71,40 @@ aidlc-lite/
     └── spaces/default/memory/       # Layered org → team → project → phase rules
 ```
 
+## Install Into Any Repository (Safe, Zero-Dependency Bundle)
+
+`install.py` (and its `install.sh` wrapper) safely installs or upgrades AI-DLC Lite in any greenfield or brownfield repository without overwriting your existing `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `.agents/hooks.json` user entries, or `aidlc/` layered memory & intents.
+
+```bash
+# 1. Install directly from a local clone (or extracted release bundle)
+python3 /path/to/aidlc-lite/install.py /path/to/your-repo --verify
+# Or via shell wrapper with specific harnesses & mode:
+/path/to/aidlc-lite/install.sh /path/to/your-repo --harness antigravity claude --mode advisory --verify
+
+# 2. Install directly from a release archive (.tar.gz or .zip)
+python3 install.py --from-archive dist/aidlc-lite-v0.4.0.tar.gz /path/to/your-repo --verify
+
+# 3. Preview without writing (`--dry-run`) or cleanly remove managed files (`--uninstall`, preserves `aidlc/`)
+python3 install.py /path/to/your-repo --dry-run
+python3 install.py /path/to/your-repo --uninstall
+
+# 4. Remote one-liner (once published to a GitHub repo)
+AIDLC_REPO="your-org/aidlc-lite" AIDLC_REF="v0.4.0" \
+  curl -fsSL "https://raw.githubusercontent.com/${AIDLC_REPO}/${AIDLC_REF}/install.sh" \
+  | bash -s -- /path/to/your-repo --verify
+```
+
+### Build a Local Release Bundle (`dist/`)
+
+```bash
+# Generates deterministic dist/aidlc-lite-v0.4.0.{tar.gz,zip}, SHA256SUMS.txt, and manifest.json
+# and verifies greenfield + brownfield archive installs automatically:
+python3 scripts/build_release.py --verify
+```
+
 ## Quick Start
 
-1. Open this workspace (or copy `AGENTS.md`, `CLAUDE.md`, `.agents/`, `aidlc/`, and `.gitignore` into your project root).
+1. Install into your project using `install.py` / `install.sh` above (or open this workspace directly).
 2. In your AI coding agent, run:
    - `/aidlc --doctor` — Verify the installation.
    - `/aidlc Build a REST API for inventory management` — Start a workflow with auto-detected scope.
