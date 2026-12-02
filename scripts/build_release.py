@@ -42,6 +42,8 @@ ROOT_INCLUDE_FILES = {
     "README.md",
     "INSTALL.md",
     "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE",
     "install.py",
     "install.sh",
 }

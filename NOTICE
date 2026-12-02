@@ -1,0 +1,15 @@
+AI-DLC Lite
+Copyright 2026 Tanate2ukdaipung and AI-DLC Lite contributors
+
+Upstream Attribution:
+This project is an independent, community-maintained pure-Markdown and Python 3
+stdlib adaptation of the methodology published in `awslabs/aidlc-workflows` (v2.7.0),
+which is licensed under the MIT No Attribution (MIT-0) license:
+https://github.com/awslabs/aidlc-workflows
+
+Trademark & Non-Affiliation Notice:
+AI-DLC Lite is NOT affiliated with, sponsored by, or endorsed by Amazon Web Services,
+Inc. (AWS), Amazon.com, Inc., Anthropic, Google, OpenAI, Cursor, GitHub, Microsoft,
+or any other referenced product or vendor. All product names, trademarks, and
+registered trademarks are the property of their respective owners and are used
+strictly for descriptive compatibility purposes.

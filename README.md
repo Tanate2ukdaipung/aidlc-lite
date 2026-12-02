@@ -1,6 +1,6 @@
 # AI-DLC Lite (v2.7.0 Methodology — Pure Markdown)
 
-**AI-DLC Lite** is a zero-dependency, pure-Markdown, industry-standard edition of [AWS AI-DLC Workflows (`awslabs/aidlc-workflows` v2.7.0)](https://github.com/awslabs/aidlc-workflows).
+**AI-DLC Lite** is an independent, zero-dependency, pure-Markdown community adaptation of the methodology from [`awslabs/aidlc-workflows` v2.7.0](https://github.com/awslabs/aidlc-workflows) (MIT-0).
 
 It preserves the **complete AI-DLC v2.7.0 methodology** — all 11 scopes, 4 lifecycle phases (+ initialization), 33 stages, 14 specialist & reviewer personas, layered `org → team → project → phase` policy memory, 59 reference knowledge guides, and 6 quality checklists — while stripping out every runtime dependency and strict hook mechanism.
 
@@ -207,3 +207,9 @@ python3 -m unittest discover -s .agents/hooks/tests -v
 | `workshop` | Standard | 26 | Guided workshop / hands-on build |
 | `feature` | Standard | 33 | Full-lifecycle feature delivery (default fallback) |
 | `enterprise` | Comprehensive | 33 | Full governance, threat modeling, ADRs, and compliance |
+
+## License, Attribution & Disclaimer
+
+- **License**: Released under the **[MIT No Attribution (MIT-0)](LICENSE)** license — matching upstream `awslabs/aidlc-workflows`. Provided **"AS IS"**, without warranty of any kind, express or implied, and with no liability for any damages arising from use of the software.
+- **Upstream Attribution**: Adapted from [`awslabs/aidlc-workflows`](https://github.com/awslabs/aidlc-workflows) (`v2.7.0`, licensed under MIT-0). See [NOTICE](NOTICE).
+- **Trademark & Non-Affiliation Disclaimer**: **AI-DLC Lite** is an independent community project and is **not affiliated with, sponsored by, or endorsed by** Amazon Web Services, Inc. (AWS), Amazon.com, Inc., Anthropic, Google, OpenAI, Cursor, GitHub, Microsoft, or any other referenced vendor. All product names and trademarks belong to their respective owners and are used strictly for descriptive compatibility purposes.
