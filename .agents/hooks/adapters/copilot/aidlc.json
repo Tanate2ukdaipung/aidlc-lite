@@ -4,32 +4,32 @@
     "SessionStart": [
       {
         "type": "command",
-        "bash": "python3 .agents/hooks/aidlc_hook.py --harness copilot --event session-start",
-        "powershell": "python .agents/hooks/aidlc_hook.py --harness copilot --event session-start",
+        "bash": "sh -c 'd=\"$PWD\"; while [ \"$d\" != \"/\" ] && [ ! -f \"$d/.agents/hooks/aidlc_hook.py\" ]; do d=\"$(dirname \"$d\")\"; done; f=\"$d/.agents/hooks/aidlc_hook.py\"; [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1 && exec python3 \"$f\" \"$@\" || exit 0' _ --harness copilot --event session-start",
+        "powershell": "$d=(Get-Location).Path; while($d -and -not (Test-Path (Join-Path $d '.agents/hooks/aidlc_hook.py'))){ $p=Split-Path $d -Parent; if($p -eq $d){$d=$null}else{$d=$p} }; if($d -and (Get-Command python -ErrorAction SilentlyContinue)){ & python (Join-Path $d '.agents/hooks/aidlc_hook.py') --harness copilot --event session-start; exit $LASTEXITCODE } else { exit 0 }",
         "timeoutSec": 15
       }
     ],
     "PreToolUse": [
       {
         "type": "command",
-        "bash": "python3 .agents/hooks/aidlc_hook.py --harness copilot --event pre-tool",
-        "powershell": "python .agents/hooks/aidlc_hook.py --harness copilot --event pre-tool",
+        "bash": "sh -c 'd=\"$PWD\"; while [ \"$d\" != \"/\" ] && [ ! -f \"$d/.agents/hooks/aidlc_hook.py\" ]; do d=\"$(dirname \"$d\")\"; done; f=\"$d/.agents/hooks/aidlc_hook.py\"; [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1 && exec python3 \"$f\" \"$@\" || exit 0' _ --harness copilot --event pre-tool",
+        "powershell": "$d=(Get-Location).Path; while($d -and -not (Test-Path (Join-Path $d '.agents/hooks/aidlc_hook.py'))){ $p=Split-Path $d -Parent; if($p -eq $d){$d=$null}else{$d=$p} }; if($d -and (Get-Command python -ErrorAction SilentlyContinue)){ & python (Join-Path $d '.agents/hooks/aidlc_hook.py') --harness copilot --event pre-tool; exit $LASTEXITCODE } else { exit 0 }",
         "timeoutSec": 15
       }
     ],
     "PostToolUse": [
       {
         "type": "command",
-        "bash": "python3 .agents/hooks/aidlc_hook.py --harness copilot --event post-tool",
-        "powershell": "python .agents/hooks/aidlc_hook.py --harness copilot --event post-tool",
+        "bash": "sh -c 'd=\"$PWD\"; while [ \"$d\" != \"/\" ] && [ ! -f \"$d/.agents/hooks/aidlc_hook.py\" ]; do d=\"$(dirname \"$d\")\"; done; f=\"$d/.agents/hooks/aidlc_hook.py\"; [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1 && exec python3 \"$f\" \"$@\" || exit 0' _ --harness copilot --event post-tool",
+        "powershell": "$d=(Get-Location).Path; while($d -and -not (Test-Path (Join-Path $d '.agents/hooks/aidlc_hook.py'))){ $p=Split-Path $d -Parent; if($p -eq $d){$d=$null}else{$d=$p} }; if($d -and (Get-Command python -ErrorAction SilentlyContinue)){ & python (Join-Path $d '.agents/hooks/aidlc_hook.py') --harness copilot --event post-tool; exit $LASTEXITCODE } else { exit 0 }",
         "timeoutSec": 15
       }
     ],
     "Stop": [
       {
         "type": "command",
-        "bash": "python3 .agents/hooks/aidlc_hook.py --harness copilot --event session-end",
-        "powershell": "python .agents/hooks/aidlc_hook.py --harness copilot --event session-end",
+        "bash": "sh -c 'd=\"$PWD\"; while [ \"$d\" != \"/\" ] && [ ! -f \"$d/.agents/hooks/aidlc_hook.py\" ]; do d=\"$(dirname \"$d\")\"; done; f=\"$d/.agents/hooks/aidlc_hook.py\"; [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1 && exec python3 \"$f\" \"$@\" || exit 0' _ --harness copilot --event session-end",
+        "powershell": "$d=(Get-Location).Path; while($d -and -not (Test-Path (Join-Path $d '.agents/hooks/aidlc_hook.py'))){ $p=Split-Path $d -Parent; if($p -eq $d){$d=$null}else{$d=$p} }; if($d -and (Get-Command python -ErrorAction SilentlyContinue)){ & python (Join-Path $d '.agents/hooks/aidlc_hook.py') --harness copilot --event session-end; exit $LASTEXITCODE } else { exit 0 }",
         "timeoutSec": 15
       }
     ]

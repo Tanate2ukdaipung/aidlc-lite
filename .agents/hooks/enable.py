@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -337,6 +338,49 @@ def gitignore_status(root: Path) -> str:
     return "STALE (run --sync-gitignore)"
 
 
+BARE_RELATIVE_HOOK_RE = re.compile(
+    r'(?:^|["\'\s])python3?\s+(?:\./hooks/|\.agents/hooks/)aidlc_hook\.py\b'
+)
+
+
+def _installed_hook_files(root: Path) -> List[tuple[str, Path]]:
+    pairs: List[tuple[str, Path]] = [
+        ("antigravity", root / ".agents" / "hooks.json"),
+        ("claude", root / ".claude" / "settings.json"),
+        ("codex", root / ".codex" / "hooks.json"),
+        ("cursor", root / ".cursor" / "hooks.json"),
+        ("copilot", root / ".github" / "hooks" / "aidlc.json"),
+        ("kiro-cli", root / ".kiro" / "hooks" / "aidlc-lite.kiro.hook"),
+        ("opencode", root / ".opencode" / "plugin" / "aidlc-lite.ts"),
+    ]
+    kiro_dir = root / ".kiro" / "hooks"
+    if kiro_dir.is_dir():
+        for jf in sorted(kiro_dir.glob("aidlc-lite-*.json")):
+            pairs.append(("kiro-ide", jf))
+    return pairs
+
+
+def check_hook_paths(root: Path) -> List[str]:
+    """Flag installed harness hook configs that still invoke bare relative aidlc_hook.py paths."""
+    issues: List[str] = []
+    for harness, path in _installed_hook_files(root):
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except Exception:
+            continue
+        if MARKER_SUBSTR not in text:
+            continue
+        rel = path.relative_to(root).as_posix()
+        if path.suffix == ".ts":
+            if '".agents/hooks/aidlc_hook.py"' in text and "findHookScript" not in text:
+                issues.append(f"{harness} ({rel}): relative `.agents/hooks/aidlc_hook.py` path; re-run `enable.py {harness}`")
+        elif BARE_RELATIVE_HOOK_RE.search(text):
+            issues.append(f"{harness} ({rel}): bare relative hook path; re-run `enable.py {harness}`")
+    return issues
+
+
 def check_status(root: Path) -> Dict[str, Any]:
     cfg = read_json(root / ".agents" / "hooks" / "config.json")
     checks = {
@@ -349,11 +393,13 @@ def check_status(root: Path) -> Dict[str, Any]:
         "kiro-cli": (root / ".kiro" / "hooks" / "aidlc-lite.kiro.hook").is_file(),
         "opencode": (root / ".opencode" / "plugin" / "aidlc-lite.ts").is_file(),
     }
+    path_issues = check_hook_paths(root)
     return {
         "mode": cfg.get("mode", "advisory"),
         "hooks": cfg.get("hooks", {}),
         "harnesses": checks,
         "gitignore": gitignore_status(root),
+        "hook_path_issues": path_issues,
     }
 
 
@@ -366,6 +412,8 @@ def main(argv: List[str] | None = None) -> int:
     )
     parser.add_argument("--mode", choices=VALID_MODES, help="Set hook mode in .agents/hooks/config.json")
     parser.add_argument("--sync-gitignore", action="store_true", help="Safely create or update only the aidlc-lite managed block in .gitignore")
+    parser.add_argument("--refresh", action="store_true", help="Refresh hook configs for all currently enabled harnesses")
+    parser.add_argument("--check-hook-paths", action="store_true", help="Verify installed hooks do not use bare relative paths (exits 1 if found)")
     parser.add_argument("--uninstall", action="store_true", help="Remove AI-DLC Lite hooks for target harnesses")
     parser.add_argument("--status", action="store_true", help="Show active hook mode, .gitignore state, and installed harnesses")
     args = parser.parse_args(argv)
@@ -379,8 +427,14 @@ def main(argv: List[str] | None = None) -> int:
     if args.sync_gitignore:
         print(sync_gitignore(root))
 
+    resolved: List[str] = []
+    if args.refresh and not args.uninstall:
+        st_cur = check_status(root)
+        for h, active in st_cur["harnesses"].items():
+            if active:
+                resolved.append(h)
+
     if args.targets:
-        resolved: List[str] = []
         for t in args.targets:
             if t == "all":
                 resolved.extend(HARNESSES)
@@ -388,6 +442,8 @@ def main(argv: List[str] | None = None) -> int:
                 resolved.append(t)
             else:
                 parser.error(f"Unknown harness '{t}'. Choose from: {', '.join(HARNESSES)}, all")
+
+    if resolved:
         # Deduplicate while preserving order
         seen = set()
         for h in resolved:
@@ -397,10 +453,23 @@ def main(argv: List[str] | None = None) -> int:
             msg = uninstall_harness(root, h) if args.uninstall else install_harness(root, h)
             print(msg)
 
-    if args.status or (not args.mode and not args.targets and not args.sync_gitignore):
+    if args.check_hook_paths:
+        issues = check_hook_paths(root)
+        if issues:
+            print("Hook path check FAILED (bare relative paths can block tools after `cd`):", file=sys.stderr)
+            for item in issues:
+                print(f"  - {item}", file=sys.stderr)
+            return 1
+        print("Hook path check: OK (all installed hooks are cwd-safe & fail-open)")
+
+    if args.status or (not args.mode and not resolved and not args.sync_gitignore and not args.check_hook_paths):
         st = check_status(root)
         print(f"AI-DLC Lite Hook Mode: {st['mode']}")
         print(f"Managed .gitignore   : {st['gitignore']}")
+        hp_label = "OK" if not st["hook_path_issues"] else f"WARN ({len(st['hook_path_issues'])} relative path(s) — run --refresh)"
+        print(f"Hook Paths           : {hp_label}")
+        for item in st["hook_path_issues"]:
+            print(f"  ! {item}")
         for h, active in st["harnesses"].items():
             mark = "ENABLED" if active else "not enabled"
             print(f"  - {h:12s}: {mark}")

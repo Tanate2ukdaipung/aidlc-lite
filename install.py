@@ -390,7 +390,7 @@ def install_into_repo(
             print(f"  - [dry-run] would configure harnesses={harnesses or ['antigravity']} mode={mode or '(unchanged)'}")
         return 0
 
-    cmd = [sys.executable, str(enabler), "--sync-gitignore"]
+    cmd = [sys.executable, str(enabler), "--sync-gitignore", "--refresh"]
     if mode:
         cmd.extend(["--mode", mode])
     if harnesses:
@@ -408,6 +408,7 @@ def install_into_repo(
         cli = target_root / ".agents" / "hooks" / "aidlc_cli.py"
         for vcmd in (
             [sys.executable, str(enabler), "--status"],
+            [sys.executable, str(enabler), "--check-hook-paths"],
             [sys.executable, str(cli), "statusline"],
             [sys.executable, str(cli), "workspace", "doctor"],
         ):

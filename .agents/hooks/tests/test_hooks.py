@@ -510,6 +510,136 @@ class TestAidlcLiteHooks(unittest.TestCase):
         self.assertEqual(c3, 0)
         self.assertEqual(o3.get("decision"), "allow")
 
+    def test_adapters_work_from_nested_subfolder_and_fail_open(self) -> None:
+        # Install full hooks directory + all 8 adapters into temp repo
+        shutil.copytree(REPO_ROOT / ".agents" / "hooks", self.tmp / ".agents" / "hooks", dirs_exist_ok=True)
+        enabler = self.tmp / ".agents" / "hooks" / "enable.py"
+        r_en = subprocess.run(
+            [sys.executable, str(enabler), "all", "--mode", "advisory"],
+            cwd=str(self.tmp),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_en.returncode, 0, r_en.stderr)
+
+        # 1. --check-hook-paths passes across all 8 installed harnesses
+        r_chk = subprocess.run(
+            [sys.executable, str(enabler), "--check-hook-paths"],
+            cwd=str(self.tmp),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_chk.returncode, 0, r_chk.stdout + r_chk.stderr)
+
+        # 2. Exact repro: run Claude PreToolUse command from deep intent subfolder WITHOUT CLAUDE_PROJECT_DIR
+        claude_cfg = json.loads((self.tmp / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        claude_pre_cmd = claude_cfg["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        deep_dir = self.record / "inception" / "requirements-analysis"
+        deep_dir.mkdir(parents=True)
+
+        env_clean = dict(os.environ)
+        env_clean.pop("CLAUDE_PROJECT_DIR", None)
+        env_clean.pop("AIDLC_HOOK_MODE", None)
+        env_clean.pop("AIDLC_WORKSPACE_ROOT", None)
+
+        res_sub = subprocess.run(
+            claude_pre_cmd,
+            shell=True,
+            cwd=str(deep_dir),
+            input=json.dumps({"cwd": str(deep_dir), "tool_name": "Bash", "tool_input": {"command": "ls"}}),
+            text=True,
+            capture_output=True,
+            env=env_clean,
+            check=False,
+        )
+        self.assertEqual(res_sub.returncode, 0, f"Claude hook failed from subfolder: {res_sub.stderr}")
+
+        # 3. Same Claude command in strict mode STILL blocks destructive command (exit 2) from deep subfolder
+        env_strict = dict(env_clean)
+        env_strict["AIDLC_HOOK_MODE"] = "strict"
+        res_blk = subprocess.run(
+            claude_pre_cmd,
+            shell=True,
+            cwd=str(deep_dir),
+            input=json.dumps({"cwd": str(deep_dir), "tool_name": "Bash", "tool_input": {"command": "rm -rf aidlc/"}}),
+            text=True,
+            capture_output=True,
+            env=env_strict,
+            check=False,
+        )
+        self.assertEqual(res_blk.returncode, 2, "Strict safety-guard should still block with exit 2")
+
+        # 4. Fail-open: running Claude PreToolUse outside any repo (e.g. /tmp) NEVER exits 2
+        isolated_dir = Path(tempfile.mkdtemp(prefix="aidlc-no-repo-"))
+        try:
+            res_missing = subprocess.run(
+                claude_pre_cmd,
+                shell=True,
+                cwd=str(isolated_dir),
+                input=json.dumps({"cwd": str(isolated_dir), "tool_name": "Bash", "tool_input": {"command": "ls"}}),
+                text=True,
+                capture_output=True,
+                env=env_clean,
+                check=False,
+            )
+            self.assertEqual(res_missing.returncode, 0, f"Missing hook must fail open (exit 0), got {res_missing.returncode}")
+
+            # Antigravity PreToolUse also returns valid allow JSON when script missing
+            agy_cfg = json.loads((self.tmp / ".agents" / "hooks.json").read_text(encoding="utf-8"))
+            agy_pre_cmd = agy_cfg["aidlc-lite"]["PreToolUse"][0]["hooks"][0]["command"]
+            res_agy_missing = subprocess.run(
+                agy_pre_cmd,
+                shell=True,
+                cwd=str(isolated_dir),
+                input=json.dumps({"cwd": str(isolated_dir), "toolCall": {"name": "run_command", "args": {"CommandLine": "ls"}}}),
+                text=True,
+                capture_output=True,
+                env=env_clean,
+                check=False,
+            )
+            self.assertEqual(res_agy_missing.returncode, 0)
+            self.assertEqual(json.loads(res_agy_missing.stdout.strip()).get("decision"), "allow")
+        finally:
+            shutil.rmtree(isolated_dir, ignore_errors=True)
+
+        # 5. Legacy bare relative .claude/settings.json is flagged by --check-hook-paths and fixed by --refresh
+        legacy_claude = {
+            "hooks": {
+                "PreToolUse": [
+                    {
+                        "matcher": "Write|Edit|MultiEdit|Bash",
+                        "hooks": [
+                            {
+                                "type": "command",
+                                "command": "python3 .agents/hooks/aidlc_hook.py --harness claude --event pre-tool",
+                            }
+                        ],
+                    }
+                ]
+            }
+        }
+        (self.tmp / ".claude" / "settings.json").write_text(json.dumps(legacy_claude, indent=2), encoding="utf-8")
+        r_bad = subprocess.run(
+            [sys.executable, str(enabler), "--check-hook-paths"],
+            cwd=str(self.tmp),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_bad.returncode, 1)
+        self.assertIn("bare relative hook path", r_bad.stderr)
+
+        r_fix = subprocess.run(
+            [sys.executable, str(enabler), "--refresh", "--check-hook-paths"],
+            cwd=str(self.tmp),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_fix.returncode, 0, r_fix.stdout + r_fix.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

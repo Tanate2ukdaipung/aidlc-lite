@@ -7,7 +7,7 @@
       "description": "Injects active AI-DLC Lite workflow resume context and logs session start.",
       "action": {
         "type": "command",
-        "command": "python3 .agents/hooks/aidlc_hook.py --harness kiro-ide --event session-start"
+        "command": "sh -c 'r=\"${KIRO_PROJECT_DIR:-}\"; [ -f \"$r/.agents/hooks/aidlc_hook.py\" ] || { d=\"$PWD\"; while [ \"$d\" != \"/\" ] && [ ! -f \"$d/.agents/hooks/aidlc_hook.py\" ]; do d=\"$(dirname \"$d\")\"; done; r=\"$d\"; }; f=\"$r/.agents/hooks/aidlc_hook.py\"; [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1 && exec python3 \"$f\" \"$@\" || exit 0' _ --harness kiro-ide --event session-start"
       }
     }
   ]

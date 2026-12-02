@@ -138,7 +138,13 @@ def read_stdin_json() -> Dict[str, Any]:
 def resolve_workspace_root(payload: Dict[str, Any]) -> Path:
     candidates: List[str] = []
 
-    for key in ("cwd", "project_dir", "projectDir", "workspaceRoot", "workspace_root"):
+    # 1. Explicit override env var
+    explicit_env = os.environ.get("AIDLC_WORKSPACE_ROOT")
+    if explicit_env and explicit_env.strip():
+        candidates.append(explicit_env.strip())
+
+    # 2. Explicit workspace/project root fields from hook payload
+    for key in ("project_dir", "projectDir", "workspaceRoot", "workspace_root"):
         val = payload.get(key)
         if isinstance(val, str) and val.strip():
             candidates.append(val.strip())
@@ -148,8 +154,13 @@ def resolve_workspace_root(payload: Dict[str, Any]) -> Path:
         if isinstance(vals, list) and vals and isinstance(vals[0], str):
             candidates.append(vals[0].strip())
 
+    # 3. Payload cwd (walks up to nearest repo root containing .agents/ or aidlc/)
+    cwd_val = payload.get("cwd")
+    if isinstance(cwd_val, str) and cwd_val.strip():
+        candidates.append(cwd_val.strip())
+
+    # 4. Harness-provided project dir env vars
     for env_key in (
-        "AIDLC_WORKSPACE_ROOT",
         "CLAUDE_PROJECT_DIR",
         "KIRO_PROJECT_DIR",
         "CURSOR_PROJECT_DIR",
@@ -159,7 +170,7 @@ def resolve_workspace_root(payload: Dict[str, Any]) -> Path:
         if val and val.strip():
             candidates.append(val.strip())
 
-    # Script's own repo root: <repo>/.agents/hooks/aidlc_hook.py -> <repo>
+    # 5. Script's own repo root: <repo>/.agents/hooks/aidlc_hook.py -> <repo>
     script_repo = Path(__file__).resolve().parents[2]
     candidates.append(str(script_repo))
     candidates.append(os.getcwd())
@@ -169,7 +180,7 @@ def resolve_workspace_root(payload: Dict[str, Any]) -> Path:
         if not p.exists():
             continue
         p = p.resolve()
-        # Walk up if invoked from .agents/ or a subdirectory
+        # Walk up if invoked from .agents/ or a nested intent/source subdirectory
         for cur in (p, *p.parents):
             if (cur / ".agents").is_dir() or (cur / "aidlc").is_dir():
                 return cur

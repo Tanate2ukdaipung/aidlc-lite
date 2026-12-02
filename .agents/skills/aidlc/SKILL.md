@@ -22,7 +22,7 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 
 | Flag / Command | Action |
 |---|---|
-| `--version` | Print `AI-DLC Lite v0.4.0 (AI-DLC v2.7.0 methodology — pure Markdown + optional Python 3 universal hooks & team CLI)` and stop. |
+| `--version` | Print `AI-DLC Lite v0.4.1 (AI-DLC v2.7.0 methodology — pure Markdown + optional Python 3 universal hooks & team CLI)` and stop. |
 | `--help` | Print the command table, the 11 scopes from `.agents/workflows/scope-matrix.md`, and stop. |
 | `--doctor` | Run the **Workspace Doctor** check (Section 7 below) and stop. |
 | `--status` | Read `<record>/aidlc-state.md` and report active space, active intent, scope, depth, test strategy, completed/pending stages, and next step. Stop. |
@@ -189,4 +189,4 @@ When the user runs `/aidlc --doctor`, inspect and report a concise PASS/WARN tab
 4. Workflows complete: `.agents/workflows/scope-matrix.md`, 11 scopes, 8 protocols, 33 stages, 14 agents, 6 sensors, knowledge directory
 5. Layered memory present: `aidlc/spaces/<space>/memory/{org,team,project}.md` and 4 phase files
 6. Active intent state (if any): `<record>/aidlc-state.md` readable and consistent with merged audit (`audit.md` + `audit/*.md` via `python3 .agents/hooks/aidlc_cli.py audit count`)
-7. Universal hooks, team CLI & `.gitignore` status: inspect `.agents/hooks/config.json` (report mode `off`/`advisory`/`strict`, `audit_sharding`, and enabled harness adapters), verify `.gitignore` carries an up-to-date `# >>> aidlc-lite managed ... >>>` block (suggest `python3 .agents/hooks/enable.py --sync-gitignore` if missing/stale), and if `aidlc/repos.json` exists run `python3 .agents/hooks/aidlc_cli.py workspace doctor`.
+7. Universal hooks, team CLI & `.gitignore` status: inspect `.agents/hooks/config.json` (report mode `off`/`advisory`/`strict`, `audit_sharding`, and enabled harness adapters), run `python3 .agents/hooks/enable.py --check-hook-paths` to confirm no installed harness uses bare relative hook paths (suggest `python3 .agents/hooks/enable.py --refresh` if flagged), verify `.gitignore` carries an up-to-date `# >>> aidlc-lite managed ... >>>` block (suggest `python3 .agents/hooks/enable.py --sync-gitignore` if missing/stale), and if `aidlc/repos.json` exists run `python3 .agents/hooks/aidlc_cli.py workspace doctor`.

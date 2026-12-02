@@ -3,7 +3,7 @@
 This guide shows how to install or upgrade **AI-DLC Lite** into any greenfield or brownfield project repository using the official GitHub Release bundle — either **by asking your AI coding agent directly** or **from your terminal**.
 
 - **Releases page**: https://github.com/Tanate2ukdaipung/aidlc-lite/releases
-- **Latest release**: [`v0.4.0`](https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.4.0)
+- **Latest release**: [`v0.4.1`](https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.4.1)
 - **Requirements**: `python3` (stdlib only — zero Bun, zero `pip`, zero `npm`)
 
 > **Safe for existing (brownfield) repositories**: `install.py` never overwrites your existing `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `.agents/hooks.json` user entries, hook `mode`, or `aidlc/` layered memory and intent records. It injects/updates only delimited `aidlc-lite managed` blocks.
@@ -15,16 +15,16 @@ This guide shows how to install or upgrade **AI-DLC Lite** into any greenfield o
 Open your target project repository in **Antigravity**, **Claude Code**, **OpenAI Codex**, **Cursor**, **GitHub Copilot**, **Kiro IDE / CLI**, or **OpenCode**, and paste the prompt below (replace `<your-harness>` with your agent name from the table underneath):
 
 ````markdown
-Install AI-DLC Lite v0.4.0 into this project repository from the official GitHub Release:
+Install AI-DLC Lite v0.4.1 into this project repository from the official GitHub Release:
 
 1. Download the release bundle and checksum file into a temporary directory `/tmp/aidlc-lite-install`:
-   - `https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/v0.4.0/aidlc-lite-v0.4.0.tar.gz`
-   - `https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/v0.4.0/SHA256SUMS.txt`
+   - `https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/v0.4.1/aidlc-lite-v0.4.1.tar.gz`
+   - `https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/v0.4.1/SHA256SUMS.txt`
 2. Verify the archive checksum against `SHA256SUMS.txt` (`shasum -a 256 -c` on macOS or `sha256sum -c` on Linux). Stop if verification fails.
-3. Extract `aidlc-lite-v0.4.0.tar.gz` into `/tmp/aidlc-lite-install` and run a dry run first to confirm no existing project files will be overwritten:
-   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.4.0/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.4.0.tar.gz --dry-run`
+3. Extract `aidlc-lite-v0.4.1.tar.gz` into `/tmp/aidlc-lite-install` and run a dry run first to confirm no existing project files will be overwritten:
+   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.4.1/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.4.1.tar.gz --dry-run`
 4. Run the real install for my harness (`<your-harness>`) in `advisory` mode with verification:
-   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.4.0/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.4.0.tar.gz --harness <your-harness> --mode advisory --verify`
+   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.4.1/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.4.1.tar.gz --harness <your-harness> --mode advisory --verify`
 5. Remove `/tmp/aidlc-lite-install`, show `git status --short`, and summarize what was installed (do not commit or push until I review).
 ````
 
@@ -42,7 +42,7 @@ Install AI-DLC Lite v0.4.0 into this project repository from the official GitHub
 | **OpenCode** | `opencode` | Installs `.opencode/plugin/aidlc-lite.ts` |
 | **Multiple / All** | `antigravity claude cursor` or `all` | Pass one or more space-separated names |
 
-> **Tip**: If your agent runs inside a restricted sandbox without outbound network access, either approve the download step when prompted, or download `aidlc-lite-v0.4.0.tar.gz` manually and tell your agent: *"Install AI-DLC Lite from `~/Downloads/aidlc-lite-v0.4.0.tar.gz` into this repo using `install.py --from-archive ... --verify`."*
+> **Tip**: If your agent runs inside a restricted sandbox without outbound network access, either approve the download step when prompted, or download `aidlc-lite-v0.4.1.tar.gz` manually and tell your agent: *"Install AI-DLC Lite from `~/Downloads/aidlc-lite-v0.4.1.tar.gz` into this repo using `install.py --from-archive ... --verify`."*
 
 ---
 
@@ -52,7 +52,7 @@ Run these commands from the root of your target project repository:
 
 ### Step 1 — Download the Release Bundle & Checksums
 ```bash
-VERSION="v0.4.0"
+VERSION="v0.4.1"
 TMP_DIR="$(mktemp -d)"
 
 curl -fsSL "https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/${VERSION}/aidlc-lite-${VERSION}.tar.gz" \
@@ -101,7 +101,7 @@ rm -rf "${TMP_DIR}"
 
 ```bash
 # Run from your target project root (or replace `.` with `/path/to/your-repo`):
-AIDLC_REF="v0.4.0" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.4.0/install.sh \
+AIDLC_REF="v0.4.1" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.4.1/install.sh \
   | bash -s -- . --harness antigravity --mode advisory --verify
 ```
 
@@ -119,7 +119,7 @@ python3 /path/to/aidlc-lite-vX.Y.Z/install.py /path/to/your-repo --verify
 
 ### Clean Uninstall
 ```bash
-python3 /path/to/aidlc-lite-v0.4.0/install.py /path/to/your-repo --uninstall
+python3 /path/to/aidlc-lite-v0.4.1/install.py /path/to/your-repo --uninstall
 ```
 - Removes AI-DLC Lite files under `.agents/`, deregisters hooks from all harnesses, and strips only the delimited `aidlc-lite managed` blocks from `AGENTS.md`, `CLAUDE.md`, and `.gitignore`.
 - **Intentionally keeps `aidlc/`** so your team memory, knowledge, and intent history are never lost.

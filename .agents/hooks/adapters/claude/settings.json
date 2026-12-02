@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 .agents/hooks/aidlc_hook.py --harness claude --event session-start"
+            "command": "sh -c 'r=\"${CLAUDE_PROJECT_DIR:-}\"; [ -f \"$r/.agents/hooks/aidlc_hook.py\" ] || { d=\"$PWD\"; while [ \"$d\" != \"/\" ] && [ ! -f \"$d/.agents/hooks/aidlc_hook.py\" ]; do d=\"$(dirname \"$d\")\"; done; r=\"$d\"; }; f=\"$r/.agents/hooks/aidlc_hook.py\"; [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1 && exec python3 \"$f\" \"$@\" || exit 0' _ --harness claude --event session-start"
           }
         ]
       }
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 .agents/hooks/aidlc_hook.py --harness claude --event pre-tool"
+            "command": "sh -c 'r=\"${CLAUDE_PROJECT_DIR:-}\"; [ -f \"$r/.agents/hooks/aidlc_hook.py\" ] || { d=\"$PWD\"; while [ \"$d\" != \"/\" ] && [ ! -f \"$d/.agents/hooks/aidlc_hook.py\" ]; do d=\"$(dirname \"$d\")\"; done; r=\"$d\"; }; f=\"$r/.agents/hooks/aidlc_hook.py\"; [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1 && exec python3 \"$f\" \"$@\" || exit 0' _ --harness claude --event pre-tool"
           }
         ]
       }
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 .agents/hooks/aidlc_hook.py --harness claude --event post-tool"
+            "command": "sh -c 'r=\"${CLAUDE_PROJECT_DIR:-}\"; [ -f \"$r/.agents/hooks/aidlc_hook.py\" ] || { d=\"$PWD\"; while [ \"$d\" != \"/\" ] && [ ! -f \"$d/.agents/hooks/aidlc_hook.py\" ]; do d=\"$(dirname \"$d\")\"; done; r=\"$d\"; }; f=\"$r/.agents/hooks/aidlc_hook.py\"; [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1 && exec python3 \"$f\" \"$@\" || exit 0' _ --harness claude --event post-tool"
           }
         ]
       }
@@ -37,7 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 .agents/hooks/aidlc_hook.py --harness claude --event pre-compact"
+            "command": "sh -c 'r=\"${CLAUDE_PROJECT_DIR:-}\"; [ -f \"$r/.agents/hooks/aidlc_hook.py\" ] || { d=\"$PWD\"; while [ \"$d\" != \"/\" ] && [ ! -f \"$d/.agents/hooks/aidlc_hook.py\" ]; do d=\"$(dirname \"$d\")\"; done; r=\"$d\"; }; f=\"$r/.agents/hooks/aidlc_hook.py\"; [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1 && exec python3 \"$f\" \"$@\" || exit 0' _ --harness claude --event pre-compact"
           }
         ]
       }
@@ -47,7 +47,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 .agents/hooks/aidlc_hook.py --harness claude --event subagent-stop"
+            "command": "sh -c 'r=\"${CLAUDE_PROJECT_DIR:-}\"; [ -f \"$r/.agents/hooks/aidlc_hook.py\" ] || { d=\"$PWD\"; while [ \"$d\" != \"/\" ] && [ ! -f \"$d/.agents/hooks/aidlc_hook.py\" ]; do d=\"$(dirname \"$d\")\"; done; r=\"$d\"; }; f=\"$r/.agents/hooks/aidlc_hook.py\"; [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1 && exec python3 \"$f\" \"$@\" || exit 0' _ --harness claude --event subagent-stop"
           }
         ]
       }
@@ -57,7 +57,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 .agents/hooks/aidlc_hook.py --harness claude --event session-end"
+            "command": "sh -c 'r=\"${CLAUDE_PROJECT_DIR:-}\"; [ -f \"$r/.agents/hooks/aidlc_hook.py\" ] || { d=\"$PWD\"; while [ \"$d\" != \"/\" ] && [ ! -f \"$d/.agents/hooks/aidlc_hook.py\" ]; do d=\"$(dirname \"$d\")\"; done; r=\"$d\"; }; f=\"$r/.agents/hooks/aidlc_hook.py\"; [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1 && exec python3 \"$f\" \"$@\" || exit 0' _ --harness claude --event session-end"
           }
         ]
       }
