@@ -71,30 +71,42 @@ aidlc-lite/
     └── spaces/default/memory/       # Layered org → team → project → phase rules
 ```
 
-## Install Into Any Repository (Safe, Zero-Dependency Bundle)
+## Install Into Any Repository (From GitHub Release)
 
-`install.py` (and its `install.sh` wrapper) safely installs or upgrades AI-DLC Lite in any greenfield or brownfield repository without overwriting your existing `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `.agents/hooks.json` user entries, or `aidlc/` layered memory & intents.
+`install.py` (and its `install.sh` wrapper) safely installs or upgrades AI-DLC Lite in any greenfield or brownfield repository without overwriting your existing `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `.agents/hooks.json` user entries, or `aidlc/` layered memory & intents. See **[INSTALL.md](INSTALL.md)** for full options, harness flags, upgrades, and uninstall instructions.
+
+### Option A — Ask Your AI Coding Agent to Install It
+
+Open your target project repo in **Antigravity, Claude Code, Codex, Cursor, Copilot, Kiro, or OpenCode** and paste:
+
+```markdown
+Install AI-DLC Lite v0.4.0 from https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.4.0 into this repo:
+1. Download `aidlc-lite-v0.4.0.tar.gz` and `SHA256SUMS.txt` into `/tmp/aidlc-lite-install`.
+2. Verify the SHA-256 checksum against `SHA256SUMS.txt` (`shasum -a 256 -c` / `sha256sum -c`).
+3. Extract and run:
+   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.4.0/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.4.0.tar.gz --harness <antigravity|claude|codex|cursor|copilot|kiro-ide|kiro-cli|opencode> --mode advisory --verify`
+4. Delete `/tmp/aidlc-lite-install` and show `git status --short` (do not commit yet).
+```
+
+### Option B — Install From GitHub Release in Your Terminal
 
 ```bash
-# 1. Install directly from a local clone (or extracted release bundle)
-python3 /path/to/aidlc-lite/install.py /path/to/your-repo --verify
-# Or via shell wrapper with specific harnesses & mode:
-/path/to/aidlc-lite/install.sh /path/to/your-repo --harness antigravity claude --mode advisory --verify
+# 1. Download & verify the v0.4.0 release bundle, then install into the current repo:
+VERSION="v0.4.0" && TMP_DIR="$(mktemp -d)"
+curl -fsSL "https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/${VERSION}/aidlc-lite-${VERSION}.tar.gz" -o "${TMP_DIR}/aidlc-lite-${VERSION}.tar.gz"
+curl -fsSL "https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/${VERSION}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt"
+(cd "${TMP_DIR}" && grep "aidlc-lite-${VERSION}.tar.gz" SHA256SUMS.txt | shasum -a 256 -c -)
+tar -xzf "${TMP_DIR}/aidlc-lite-${VERSION}.tar.gz" -C "${TMP_DIR}"
+python3 "${TMP_DIR}/aidlc-lite-${VERSION}/install.py" . --harness antigravity --mode advisory --verify
+rm -rf "${TMP_DIR}"
 
-# 2. Install directly from a release archive (.tar.gz or .zip)
-python3 install.py --from-archive dist/aidlc-lite-v0.4.0.tar.gz /path/to/your-repo --verify
-
-# 3. Preview without writing (`--dry-run`) or cleanly remove managed files (`--uninstall`, preserves `aidlc/`)
-python3 install.py /path/to/your-repo --dry-run
-python3 install.py /path/to/your-repo --uninstall
-
-# 4. Remote one-liner from GitHub
-curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/main/install.sh \
-  | bash -s -- /path/to/your-repo --verify
-
-# Or pin a specific release tag:
+# 2. Or quick pinned one-liner from the v0.4.0 release tag:
 AIDLC_REF="v0.4.0" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.4.0/install.sh \
   | bash -s -- /path/to/your-repo --verify
+
+# 3. Preview without writing (`--dry-run`) or cleanly uninstall (`--uninstall`, preserves `aidlc/`):
+python3 install.py /path/to/your-repo --dry-run
+python3 install.py /path/to/your-repo --uninstall
 ```
 
 ### Build a Local Release Bundle (`dist/`)

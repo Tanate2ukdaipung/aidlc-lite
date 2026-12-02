@@ -40,6 +40,7 @@ ROOT_INCLUDE_FILES = {
     "AGENTS.md",
     "CLAUDE.md",
     "README.md",
+    "INSTALL.md",
     "CHANGELOG.md",
     "install.py",
     "install.sh",
