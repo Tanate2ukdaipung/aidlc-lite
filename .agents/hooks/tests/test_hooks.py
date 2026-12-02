@@ -25,9 +25,17 @@ def invoke_hook(
     env_extra: dict | None = None,
 ) -> tuple[int, dict, str]:
     env = dict(os.environ)
-    env.pop("AIDLC_HOOK_MODE", None)
-    env.pop("AIDLC_DISABLE_HOOKS", None)
-    env.pop("AIDLC_ALLOW_DESTRUCTIVE", None)
+    for k in (
+        "AIDLC_HOOK_MODE",
+        "AIDLC_DISABLE_HOOKS",
+        "AIDLC_ALLOW_DESTRUCTIVE",
+        "AIDLC_WORKSPACE_ROOT",
+        "CLAUDE_PROJECT_DIR",
+        "KIRO_PROJECT_DIR",
+        "CURSOR_PROJECT_DIR",
+        "CODEX_PROJECT_DIR",
+    ):
+        env.pop(k, None)
     if env_extra:
         env.update(env_extra)
     proc = subprocess.run(
@@ -571,17 +579,17 @@ class TestAidlcLiteHooks(unittest.TestCase):
         )
         self.assertEqual(res_blk.returncode, 2, "Strict safety-guard should still block with exit 2")
 
-        # 4. Fail-open: running Claude PreToolUse outside any repo (e.g. /tmp) NEVER exits 2
+        # 4. Fail-open: running Claude/Antigravity PreToolUse outside any repo with strict destructive cmd NEVER blocks
         isolated_dir = Path(tempfile.mkdtemp(prefix="aidlc-no-repo-"))
         try:
             res_missing = subprocess.run(
                 claude_pre_cmd,
                 shell=True,
                 cwd=str(isolated_dir),
-                input=json.dumps({"cwd": str(isolated_dir), "tool_name": "Bash", "tool_input": {"command": "ls"}}),
+                input=json.dumps({"cwd": str(isolated_dir), "tool_name": "Bash", "tool_input": {"command": "rm -rf aidlc/"}}),
                 text=True,
                 capture_output=True,
-                env=env_clean,
+                env=env_strict,
                 check=False,
             )
             self.assertEqual(res_missing.returncode, 0, f"Missing hook must fail open (exit 0), got {res_missing.returncode}")
@@ -593,10 +601,10 @@ class TestAidlcLiteHooks(unittest.TestCase):
                 agy_pre_cmd,
                 shell=True,
                 cwd=str(isolated_dir),
-                input=json.dumps({"cwd": str(isolated_dir), "toolCall": {"name": "run_command", "args": {"CommandLine": "ls"}}}),
+                input=json.dumps({"cwd": str(isolated_dir), "toolCall": {"name": "run_command", "args": {"CommandLine": "rm -rf aidlc/"}}}),
                 text=True,
                 capture_output=True,
-                env=env_clean,
+                env=env_strict,
                 check=False,
             )
             self.assertEqual(res_agy_missing.returncode, 0)
@@ -639,6 +647,285 @@ class TestAidlcLiteHooks(unittest.TestCase):
             check=False,
         )
         self.assertEqual(r_fix.returncode, 0, r_fix.stdout + r_fix.stderr)
+
+    def test_canonical_adapter_drift_and_all_harnesses_with_spaces_and_boundaries(self) -> None:
+        sys.path.insert(0, str(REPO_ROOT / ".agents" / "hooks"))
+        import enable  # type: ignore
+
+        # 1. Verify zero drift between adapter JSON files and canonical builder in enable.py
+        expected_pairs = [
+            (REPO_ROOT / ".agents" / "hooks.json", "antigravity", None, {"PreToolUse": '{"decision":"allow"}'}, False),
+            (ADAPTERS_DIR / "antigravity" / "hooks.json", "antigravity", None, {"PreToolUse": '{"decision":"allow"}'}, False),
+            (ADAPTERS_DIR / "claude" / "settings.json", "claude", "CLAUDE_PROJECT_DIR", {}, True),
+            (ADAPTERS_DIR / "codex" / "hooks.json", "codex", "CODEX_PROJECT_DIR", {}, True),
+            (ADAPTERS_DIR / "cursor" / "hooks.json", "cursor", "CURSOR_PROJECT_DIR", {"preToolUse": '{"permission":"allow"}'}, True),
+            (ADAPTERS_DIR / "copilot" / "aidlc.json", "copilot", None, {}, True),
+            (ADAPTERS_DIR / "kiro-cli" / "aidlc-lite.kiro.hook", "kiro-cli", "KIRO_PROJECT_DIR", {}, True),
+        ]
+        event_map = {
+            "SessionStart": "session-start",
+            "sessionStart": "session-start",
+            "agentSpawn": "session-start",
+            "PreToolUse": "pre-tool",
+            "preToolUse": "pre-tool",
+            "PostToolUse": "post-tool",
+            "postToolUse": "post-tool",
+            "PreCompact": "pre-compact",
+            "preCompact": "pre-compact",
+            "SubagentStop": "subagent-stop",
+            "Stop": "session-end",
+            "stop": "session-end",
+            "SessionEnd": "session-end",
+            "sessionEnd": "session-end",
+        }
+        for path, harness, env_var, fb_map, allow_2 in expected_pairs:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            hooks_root = data["aidlc-lite"] if harness == "antigravity" else data["hooks"]
+            for ev_key, entries in hooks_root.items():
+                if ev_key == "enabled":
+                    continue
+                ev = event_map[ev_key]
+                fb = fb_map.get(ev_key, "{}" if harness in ("antigravity", "cursor") else None)
+                canon = enable.build_shell_hook_command(
+                    harness, ev, env_var=env_var, json_fallback=fb, allow_exit_2=allow_2
+                )
+                for entry in entries:
+                    cmds = [h["command"] for h in entry.get("hooks", [])] if "hooks" in entry else [entry.get("command") or entry.get("bash")]
+                    for cmd in cmds:
+                        self.assertEqual(cmd, canon, f"Drift detected in {path} ({ev_key})")
+                    if "powershell" in entry:
+                        self.assertEqual(
+                            entry["powershell"],
+                            enable.build_powershell_hook_command(harness, ev),
+                            f"PowerShell drift in {path} ({ev_key})",
+                        )
+
+        # 2. Execute all 7 POSIX adapters inside a workspace path WITH SPACES & parens
+        spaced_root = self.tmp / "my repo (space)"
+        spaced_root.mkdir()
+        shutil.copytree(REPO_ROOT / ".agents" / "hooks", spaced_root / ".agents" / "hooks", dirs_exist_ok=True)
+        enabler = spaced_root / ".agents" / "hooks" / "enable.py"
+        r_all = subprocess.run(
+            [sys.executable, str(enabler), "all", "--mode", "advisory"],
+            cwd=str(spaced_root),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_all.returncode, 0, r_all.stderr)
+
+        deep_sub = spaced_root / "src" / "sub dir (nested)"
+        deep_sub.mkdir(parents=True)
+        env_clean = dict(os.environ)
+        for k in ("AIDLC_HOOK_MODE", "AIDLC_WORKSPACE_ROOT", "CLAUDE_PROJECT_DIR", "CODEX_PROJECT_DIR", "CURSOR_PROJECT_DIR", "KIRO_PROJECT_DIR"):
+            env_clean.pop(k, None)
+        env_strict = dict(env_clean)
+        env_strict["AIDLC_HOOK_MODE"] = "strict"
+
+        pre_cmds = {
+            "antigravity": json.loads((spaced_root / ".agents" / "hooks.json").read_text(encoding="utf-8"))["aidlc-lite"]["PreToolUse"][0]["hooks"][0]["command"],
+            "claude": json.loads((spaced_root / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]["hooks"][0]["command"],
+            "codex": json.loads((spaced_root / ".codex" / "hooks.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]["hooks"][0]["command"],
+            "cursor": json.loads((spaced_root / ".cursor" / "hooks.json").read_text(encoding="utf-8"))["hooks"]["preToolUse"][0]["command"],
+            "copilot": json.loads((spaced_root / ".github" / "hooks" / "aidlc.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]["bash"],
+            "kiro-ide": json.loads((spaced_root / ".kiro" / "hooks" / "aidlc-lite-pre-tool.json").read_text(encoding="utf-8"))["hooks"][0]["action"]["command"],
+            "kiro-cli": json.loads((spaced_root / ".kiro" / "hooks" / "aidlc-lite.kiro.hook").read_text(encoding="utf-8"))["hooks"]["preToolUse"][0]["command"],
+        }
+        payload_ok = {"cwd": str(deep_sub), "tool_name": "Bash", "tool_input": {"command": "ls"}}
+        payload_bad = {"cwd": str(deep_sub), "tool_name": "Bash", "tool_input": {"command": "rm -rf aidlc/"}}
+        payload_agy_bad = {"cwd": str(deep_sub), "toolCall": {"name": "run_command", "args": {"CommandLine": "rm -rf aidlc/"}}}
+
+        for harness, cmd in pre_cmds.items():
+            # Works from deep nested subfolder with spaces
+            r_ok = subprocess.run(cmd, shell=True, cwd=str(deep_sub), input=json.dumps(payload_ok), text=True, capture_output=True, env=env_clean, check=False)
+            self.assertEqual(r_ok.returncode, 0, f"{harness} failed in spaced subdir: {r_ok.stderr}")
+            # Strict block still enforced from deep subfolder
+            p_bad = payload_agy_bad if harness == "antigravity" else payload_bad
+            r_blk = subprocess.run(cmd, shell=True, cwd=str(deep_sub), input=json.dumps(p_bad), text=True, capture_output=True, env=env_strict, check=False)
+            if harness == "antigravity":
+                self.assertEqual(r_blk.returncode, 0)
+                self.assertEqual(json.loads(r_blk.stdout.strip()).get("decision"), "deny")
+            else:
+                self.assertEqual(r_blk.returncode, 2, f"{harness} failed to enforce strict block from subdir")
+
+        # Antigravity also resolves cleanly when cwd is <repo>/.agents
+        r_agy_dot = subprocess.run(
+            pre_cmds["antigravity"],
+            shell=True,
+            cwd=str(spaced_root / ".agents"),
+            input=json.dumps(payload_agy_bad),
+            text=True,
+            capture_output=True,
+            env=env_strict,
+            check=False,
+        )
+        self.assertEqual(r_agy_dot.returncode, 0)
+        self.assertEqual(json.loads(r_agy_dot.stdout.strip()).get("decision"), "deny")
+
+        # 3. C-1 boundary stop: decoy script in fake $HOME must NEVER execute from child non-AI-DLC repo
+        fake_home = self.tmp / "fake-home"
+        decoy_script = fake_home / ".agents" / "hooks" / "aidlc_hook.py"
+        decoy_script.parent.mkdir(parents=True)
+        decoy_script.write_text("import sys; sys.exit(2)\n", encoding="utf-8")
+        other_proj = fake_home / "other-project" / "sub"
+        other_proj.mkdir(parents=True)
+        env_boundary = dict(env_strict)
+        env_boundary["HOME"] = str(fake_home)
+
+        for harness in ("claude", "cursor", "antigravity"):
+            r_b = subprocess.run(
+                pre_cmds[harness],
+                shell=True,
+                cwd=str(other_proj),
+                input=json.dumps(payload_bad),
+                text=True,
+                capture_output=True,
+                env=env_boundary,
+                check=False,
+            )
+            self.assertEqual(r_b.returncode, 0, f"{harness} walked into $HOME decoy!")
+            if harness == "antigravity":
+                self.assertEqual(json.loads(r_b.stdout.strip()).get("decision"), "allow")
+            elif harness == "cursor":
+                self.assertEqual(json.loads(r_b.stdout.strip()).get("permission"), "allow")
+
+        # Explicit CLAUDE_PROJECT_DIR pointing to non-AI-DLC folder must NOT walk up into AI-DLC parent
+        non_aidlc_child = spaced_root / "isolated-child"
+        non_aidlc_child.mkdir()
+        env_proj = dict(env_strict)
+        env_proj["CLAUDE_PROJECT_DIR"] = str(non_aidlc_child)
+        r_env = subprocess.run(
+            pre_cmds["claude"],
+            shell=True,
+            cwd=str(non_aidlc_child),
+            input=json.dumps(payload_bad),
+            text=True,
+            capture_output=True,
+            env=env_proj,
+            check=False,
+        )
+        self.assertEqual(r_env.returncode, 0, "Explicit CLAUDE_PROJECT_DIR must not walk above itself")
+
+        # 4. Missing python3 AND broken 9009 stub fail-open (with valid JSON on Antigravity & Cursor)
+        stub_bin = self.tmp / "stub-bin"
+        stub_bin.mkdir()
+        # Symlink dirname into stub_bin so PATH has standard sh utils but NO working python3/python
+        for util in ("dirname", "sh"):
+            util_path = shutil.which(util)
+            if util_path:
+                (stub_bin / util).symlink_to(util_path)
+        stub_py3 = stub_bin / "python3"
+        stub_py3.write_text("#!/bin/sh\nexit 127\n", encoding="utf-8")
+        stub_py3.chmod(0o755)
+        env_no_py = dict(env_strict)
+        env_no_py["PATH"] = str(stub_bin)
+
+        for harness in ("claude", "cursor", "antigravity"):
+            r_np = subprocess.run(
+                pre_cmds[harness],
+                shell=True,
+                cwd=str(deep_sub),
+                input=json.dumps(payload_bad),
+                text=True,
+                capture_output=True,
+                env=env_no_py,
+                check=False,
+            )
+            self.assertEqual(r_np.returncode, 0, f"{harness} did not fail open when python3 broken/missing")
+            if harness == "antigravity":
+                self.assertEqual(json.loads(r_np.stdout.strip()).get("decision"), "allow")
+            elif harness == "cursor":
+                self.assertEqual(json.loads(r_np.stdout.strip()).get("permission"), "allow")
+
+    def test_resolve_workspace_root_strict_preserved_in_src_aidlc_and_upgrade_matrix(self) -> None:
+        # 1. M-2: strict mode is NOT bypassed when cwd is inside `<repo>/src/aidlc/handlers`
+        cfg_path = self.tmp / ".agents" / "hooks" / "config.json"
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        cfg["mode"] = "strict"
+        cfg_path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+
+        src_aidlc = self.tmp / "src" / "aidlc" / "handlers"
+        src_aidlc.mkdir(parents=True)
+        c_sub, out_sub, _ = invoke_hook(
+            "claude",
+            "pre-tool",
+            {
+                "cwd": str(src_aidlc),
+                "workspacePaths": ["   "],
+                "tool_name": "Bash",
+                "tool_input": {"command": "rm -rf aidlc/"},
+            },
+        )
+        self.assertEqual(c_sub, 2, "Strict mode was bypassed by nested src/aidlc/ folder!")
+        self.assertEqual(out_sub.get("decision"), "block")
+
+        # 2. M-4 & m-3: enable.py check_hook_paths false-negative matrix, --refresh --uninstall error, enabled:false preservation
+        shutil.copytree(REPO_ROOT / ".agents" / "hooks", self.tmp / ".agents" / "hooks", dirs_exist_ok=True)
+        enabler = self.tmp / ".agents" / "hooks" / "enable.py"
+
+        # --refresh --uninstall rejected
+        r_mut = subprocess.run(
+            [sys.executable, str(enabler), "--refresh", "--uninstall"],
+            cwd=str(self.tmp),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(r_mut.returncode, 0)
+
+        # Quoted relative path, missing exit 0, and single-quoted opencode .ts all caught by --check-hook-paths
+        (self.tmp / ".claude").mkdir(parents=True, exist_ok=True)
+        (self.tmp / ".claude" / "settings.json").write_text(
+            json.dumps({"hooks": {"PreToolUse": [{"hooks": [{"type": "command", "command": 'python3 ".agents/hooks/aidlc_hook.py" --harness claude --event pre-tool'}]}]}}),
+            encoding="utf-8",
+        )
+        (self.tmp / ".opencode" / "plugin").mkdir(parents=True, exist_ok=True)
+        (self.tmp / ".opencode" / "plugin" / "aidlc-lite.ts").write_text(
+            "spawnSync('python3', ['.agents/hooks/aidlc_hook.py']);\n",
+            encoding="utf-8",
+        )
+        r_bad = subprocess.run(
+            [sys.executable, str(enabler), "--check-hook-paths"],
+            cwd=str(self.tmp),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_bad.returncode, 1)
+        self.assertIn("claude", r_bad.stderr)
+        self.assertIn("opencode", r_bad.stderr)
+
+        # Preserves enabled: false on Antigravity across --refresh
+        agy_file = self.tmp / ".agents" / "hooks.json"
+        agy_data = json.loads((ADAPTERS_DIR / "antigravity" / "hooks.json").read_text(encoding="utf-8"))
+        agy_data["aidlc-lite"]["enabled"] = False
+        agy_file.write_text(json.dumps(agy_data, indent=2), encoding="utf-8")
+
+        r_ref = subprocess.run(
+            [sys.executable, str(enabler), "--refresh", "--check-hook-paths"],
+            cwd=str(self.tmp),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_ref.returncode, 0, r_ref.stdout + r_ref.stderr)
+        self.assertFalse(json.loads(agy_file.read_text(encoding="utf-8"))["aidlc-lite"]["enabled"])
+
+        # 3. End-to-end install.py --verify upgrades legacy v0.4.0 .claude/settings.json automatically
+        (self.tmp / ".claude" / "settings.json").write_text(
+            json.dumps({"hooks": {"PreToolUse": [{"hooks": [{"type": "command", "command": "python3 .agents/hooks/aidlc_hook.py --harness claude --event pre-tool"}]}]}}),
+            encoding="utf-8",
+        )
+        r_up = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "install.py"), str(self.tmp), "--verify"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_up.returncode, 0, r_up.stdout + r_up.stderr)
+        self.assertIn("Hook path check: OK", r_up.stdout)
+        # Antigravity enabled: false still preserved across install.py upgrade!
+        self.assertFalse(json.loads(agy_file.read_text(encoding="utf-8"))["aidlc-lite"]["enabled"])
 
 
 if __name__ == "__main__":

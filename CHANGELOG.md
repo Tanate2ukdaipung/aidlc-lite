@@ -6,13 +6,16 @@ All notable changes to **AI-DLC Lite** are documented in this file.
 
 ### Fixed
 - **Critical Hook Bug (`cd` into subfolder blocked all tools in Claude Code & other harnesses)**:
-  - Updated all 8 harness adapters (`.agents/hooks.json`, Claude Code, Codex, Cursor, Copilot `bash` & `powershell`, Kiro IDE, Kiro CLI, and OpenCode) to resolve `.agents/hooks/aidlc_hook.py` via the harness project-dir env var (`$CLAUDE_PROJECT_DIR`, `$CODEX_PROJECT_DIR`, `$CURSOR_PROJECT_DIR`, `$KIRO_PROJECT_DIR`) with automatic parent-directory walk from `$PWD` — and **fail open with exit `0`** (never exit `2`) when the hook script or `python3` is unavailable, while preserving `exit 2` intentional blocks in `strict` mode.
-  - Hardened `resolve_workspace_root()` in `.agents/hooks/aidlc_hook.py` to prioritize explicit project-dir fields and fall back cleanly to `Path(__file__).resolve().parents[2]` even when invoked from a nested subfolder.
+  - Updated all 8 harness adapters (`.agents/hooks.json`, Claude Code, Codex, Cursor, Copilot `bash` & `powershell`, Kiro IDE, Kiro CLI, and OpenCode) with a unified, boundary-guarded, fail-open wrapper (`build_shell_hook_command` / `build_powershell_hook_command` in `enable.py`):
+    - Harnesses that export a project-dir env var (`CLAUDE_PROJECT_DIR`, `CODEX_PROJECT_DIR`, `CURSOR_PROJECT_DIR`, `KIRO_PROJECT_DIR`) trust that env var directly without walking above it; when unset (and on Antigravity, Copilot, and OpenCode), the wrapper walks up from `$PWD` with fixed-point termination (`$p = $d`, preventing infinite loops on UNC/`C:/`/`.` roots) and stops before `/`, `/tmp`, `/var/tmp`, `/private/tmp`, and `$HOME` (preventing untrusted ancestor execution, CWE-427).
+    - Falls back cleanly from `python3` to `python` (Windows compatibility), avoids POSIX `exec` special built-in abort, maps missing-script / missing-Python / Windows Store `9009` stub failures to fail-open `exit 0` (emitting valid JSON `{"decision":"allow"}` / `{"permission":"allow"}` / `{}` on Antigravity & Cursor), while strictly preserving intentional `exit 2` blocks in `strict` mode.
+    - Hardened OpenCode `aidlc-lite.ts` with boundary stops, `python3`/`python` fallback, and inner `JSON.parse` error handling so stdout warnings cannot swallow strict exit code `2`.
+  - Hardened `resolve_workspace_root()` in `.agents/hooks/aidlc_hook.py` to prioritize explicit `AIDLC_WORKSPACE_ROOT`, payload project-dir fields (ignoring blank `workspacePaths`), and harness `*_PROJECT_DIR` env vars ahead of `payload["cwd"]`, tightened workspace markers so unrelated `src/aidlc/` folders cannot reset `strict` mode to `advisory`, and guarded candidate resolution against `OSError`/`ValueError`.
 - **Automatic Upgrade & Path Verification**:
-  - Added `--check-hook-paths` and `--refresh` flags to `.agents/hooks/enable.py` and surfaced `Hook Paths` health in `--status` and `/aidlc --doctor`.
-  - Updated `install.py` to automatically `--refresh` already-enabled harness configs on upgrade and run `enable.py --check-hook-paths` during `--verify`.
+  - Added `--check-hook-paths` (validates JSON command fields & `.ts` plugins for bare relative paths and fail-open guards) and `--refresh` (rejects `--refresh --uninstall` and preserves `"enabled": false` on Antigravity) to `.agents/hooks/enable.py`, surfaced in `--status` and `/aidlc --doctor`.
+  - Updated `install.py` to automatically `--refresh` already-enabled harness configs on upgrade, report refreshed harnesses in `--dry-run`, preserve `"enabled": false` in `.agents/hooks.json`, and run `enable.py --check-hook-paths` during `--verify`.
   - Added shell-hygiene rule to `.agents/rules/aidlc-core.md` (prefer subshells `(cd <subdir> && ...)` or repo-root/absolute paths).
-  - Added full subfolder-`cwd` + fail-open regression tests in `.agents/hooks/tests/test_hooks.py`.
+  - Added comprehensive regression tests in `.agents/hooks/tests/test_hooks.py` covering all 8 adapters, paths with spaces, ancestor boundary stops, missing/stub `python3`, `resolve_workspace_root()` precedence, and upgrade matrices.
 
 ## [0.4.0] - 2026-12-01
 

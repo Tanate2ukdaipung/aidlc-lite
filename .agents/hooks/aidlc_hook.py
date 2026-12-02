@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI-DLC Lite v0.4.0 — Universal Cross-Harness Hook Core (Python 3 stdlib only).
+AI-DLC Lite v0.4.1 — Universal Cross-Harness Hook Core (Python 3 stdlib only).
 
 Zero external dependencies (no Bun, no pip packages, no jq).
 Supports 8 industry agent harnesses:
@@ -135,6 +135,16 @@ def read_stdin_json() -> Dict[str, Any]:
         return {}
 
 
+def _is_aidlc_workspace_root(path: Path) -> bool:
+    """Match genuine AI-DLC workspace roots without tripping on unrelated `src/aidlc/` dirs."""
+    return (
+        (path / ".agents" / "hooks" / "config.json").is_file()
+        or (path / ".agents" / "hooks" / "aidlc_hook.py").is_file()
+        or (path / ".agents" / "rules" / "aidlc-core.md").is_file()
+        or (path / "aidlc" / "spaces").is_dir()
+    )
+
+
 def resolve_workspace_root(payload: Dict[str, Any]) -> Path:
     candidates: List[str] = []
 
@@ -151,15 +161,10 @@ def resolve_workspace_root(payload: Dict[str, Any]) -> Path:
 
     for list_key in ("workspacePaths", "workspace_roots", "workspaceRoots"):
         vals = payload.get(list_key)
-        if isinstance(vals, list) and vals and isinstance(vals[0], str):
+        if isinstance(vals, list) and vals and isinstance(vals[0], str) and vals[0].strip():
             candidates.append(vals[0].strip())
 
-    # 3. Payload cwd (walks up to nearest repo root containing .agents/ or aidlc/)
-    cwd_val = payload.get("cwd")
-    if isinstance(cwd_val, str) and cwd_val.strip():
-        candidates.append(cwd_val.strip())
-
-    # 4. Harness-provided project dir env vars
+    # 3. Harness-provided project dir env vars (authoritative over drifted subfolder `cwd`)
     for env_key in (
         "CLAUDE_PROJECT_DIR",
         "KIRO_PROJECT_DIR",
@@ -170,20 +175,31 @@ def resolve_workspace_root(payload: Dict[str, Any]) -> Path:
         if val and val.strip():
             candidates.append(val.strip())
 
+    # 4. Payload cwd (walks up to nearest genuine AI-DLC workspace root)
+    cwd_val = payload.get("cwd")
+    if isinstance(cwd_val, str) and cwd_val.strip():
+        candidates.append(cwd_val.strip())
+
     # 5. Script's own repo root: <repo>/.agents/hooks/aidlc_hook.py -> <repo>
     script_repo = Path(__file__).resolve().parents[2]
     candidates.append(str(script_repo))
     candidates.append(os.getcwd())
 
     for cand in candidates:
-        p = Path(cand).expanduser()
-        if not p.exists():
+        try:
+            p = Path(cand).expanduser()
+            if not p.exists():
+                continue
+            p = p.resolve()
+        except (OSError, ValueError):
             continue
-        p = p.resolve()
         # Walk up if invoked from .agents/ or a nested intent/source subdirectory
         for cur in (p, *p.parents):
-            if (cur / ".agents").is_dir() or (cur / "aidlc").is_dir():
-                return cur
+            try:
+                if _is_aidlc_workspace_root(cur):
+                    return cur
+            except OSError:
+                continue
     return script_repo
 
 

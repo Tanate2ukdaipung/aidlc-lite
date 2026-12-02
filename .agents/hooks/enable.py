@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI-DLC Lite v0.4.0 — Safe Cross-Harness Hook Activator.
+AI-DLC Lite v0.4.1 — Safe Cross-Harness Hook Activator.
 
 Installs, merges, configures, checks, or uninstalls AI-DLC Lite hooks for any
 combination of the 8 supported industry harnesses without clobbering existing
@@ -10,6 +10,8 @@ Usage:
   python3 .agents/hooks/enable.py --status
   python3 .agents/hooks/enable.py --mode advisory|strict|off
   python3 .agents/hooks/enable.py --sync-gitignore
+  python3 .agents/hooks/enable.py --refresh
+  python3 .agents/hooks/enable.py --check-hook-paths
   python3 .agents/hooks/enable.py antigravity
   python3 .agents/hooks/enable.py claude cursor kiro-ide
   python3 .agents/hooks/enable.py all --mode strict
@@ -144,13 +146,82 @@ def remove_event_hook_map(existing: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
-def install_harness(root: Path, harness: str) -> str:
+def build_shell_hook_command(
+    harness: str,
+    event: str,
+    *,
+    env_var: str | None = None,
+    json_fallback: str | None = None,
+    allow_exit_2: bool = True,
+) -> str:
+    """Build the canonical cwd-safe, boundary-guarded, fail-open POSIX sh hook command."""
+    walk = (
+        'd="$(pwd -P 2>/dev/null || printf "%s" "${PWD:-.}")"; '
+        'h="${HOME:-}"; hp=""; [ -n "$h" ] && hp="$(cd "$h" 2>/dev/null && pwd -P || printf "%s" "$h")"; '
+        'case "$d" in /|/tmp|/var/tmp|/private/tmp|"$h"|"$hp") r="" ;; '
+        '*) while [ ! -f "$d/.agents/hooks/aidlc_hook.py" ]; do '
+        'p="$(dirname "$d")"; '
+        'case "$p" in "$d"|/|/tmp|/var/tmp|/private/tmp|"$h"|"$hp") break ;; esac; '
+        'd="$p"; done; r="$d" ;; esac'
+    )
+    if env_var:
+        resolve = f'if [ -n "${{{env_var}:-}}" ]; then r="${env_var}"; else {walk}; fi'
+    else:
+        resolve = walk
+
+    rc2 = '[ "$rc" -eq 2 ] && exit 2; ' if allow_exit_2 else ""
+    exec_loop = (
+        'f="$r/.agents/hooks/aidlc_hook.py"; '
+        'if [ -n "$r" ] && [ -f "$f" ]; then '
+        'for py in python3 python; do '
+        'command -v "$py" >/dev/null 2>&1 || continue; '
+        '"$py" "$f" "$@"; rc=$?; '
+        f'[ "$rc" -eq 0 ] && exit 0; {rc2}'
+        '[ "$rc" -eq 9009 ] || [ "$rc" -eq 127 ] || [ "$rc" -eq 126 ] || break; '
+        'done; fi'
+    )
+    if json_fallback is not None:
+        escaped = json_fallback.replace("\\", "\\\\").replace('"', '\\"')
+        tail = f'printf "{escaped}\\n"; exit 0'
+    else:
+        tail = "exit 0"
+
+    body = f"{resolve}; {exec_loop}; {tail}"
+    return f"sh -c '{body}' _ --harness {harness} --event {event}"
+
+
+def build_powershell_hook_command(harness: str, event: str) -> str:
+    """Build the canonical cwd-safe, boundary-guarded, fail-open PowerShell hook command."""
+    return (
+        "$d=(Get-Location).Path; "
+        "$stop=@([IO.Path]::GetTempPath().TrimEnd('\\','/'), ($env:TEMP -replace '[\\\\/]+$',''), ($HOME -replace '[\\\\/]+$','')); "
+        "$f=$null; "
+        "while($d){ $nd=$d.TrimEnd('\\','/'); if($stop -contains $nd){break}; "
+        "$c=Join-Path $d '.agents/hooks/aidlc_hook.py'; if(Test-Path $c -PathType Leaf){$f=$c; break}; "
+        "$p=Split-Path $d -Parent; if(-not $p -or $p -eq $d){break}; $d=$p }; "
+        "if($f){ foreach($cmd in @('python3','python')){ "
+        "$py=Get-Command $cmd -ErrorAction SilentlyContinue; if(-not $py){continue}; "
+        f"& $py.Source $f --harness {harness} --event {event}; "
+        "if($LASTEXITCODE -eq 0){exit 0}; if($LASTEXITCODE -eq 2){exit 2}; "
+        "if($LASTEXITCODE -ne 9009 -and $LASTEXITCODE -ne 127){break} } }; exit 0"
+    )
+
+
+def install_harness(root: Path, harness: str, *, preserve_disabled: bool = False) -> str:
     src = adapters_dir(root) / harness
     if harness == "antigravity":
         dst = root / ".agents" / "hooks.json"
         existing = read_json(dst)
         incoming = read_json(src / "hooks.json")
-        existing["aidlc-lite"] = incoming["aidlc-lite"]
+        was_disabled = (
+            preserve_disabled
+            and isinstance(existing.get("aidlc-lite"), dict)
+            and existing["aidlc-lite"].get("enabled") is False
+        )
+        entry = dict(incoming["aidlc-lite"])
+        if was_disabled:
+            entry["enabled"] = False
+        existing["aidlc-lite"] = entry
         write_json(dst, existing)
         return f"enabled antigravity -> {dst.relative_to(root)}"
 
@@ -339,8 +410,22 @@ def gitignore_status(root: Path) -> str:
 
 
 BARE_RELATIVE_HOOK_RE = re.compile(
-    r'(?:^|["\'\s])python3?\s+(?:\./hooks/|\.agents/hooks/)aidlc_hook\.py\b'
+    r"""(?:^|["'\s;])(?:python3?\s+)?["']?(?:\./)?(?:\.agents[\\/]+)?hooks[\\/]+aidlc_hook\.py["']?(?:\s|$)"""
 )
+
+
+def _iter_command_strings(obj: Any) -> List[str]:
+    found: List[str] = []
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k in ("command", "bash", "powershell") and isinstance(v, str):
+                found.append(v)
+            else:
+                found.extend(_iter_command_strings(v))
+    elif isinstance(obj, list):
+        for item in obj:
+            found.extend(_iter_command_strings(item))
+    return found
 
 
 def _installed_hook_files(root: Path) -> List[tuple[str, Path]]:
@@ -361,7 +446,7 @@ def _installed_hook_files(root: Path) -> List[tuple[str, Path]]:
 
 
 def check_hook_paths(root: Path) -> List[str]:
-    """Flag installed harness hook configs that still invoke bare relative aidlc_hook.py paths."""
+    """Flag installed harness hook configs with bare relative paths or missing fail-open guards."""
     issues: List[str] = []
     for harness, path in _installed_hook_files(root):
         if not path.is_file():
@@ -374,10 +459,27 @@ def check_hook_paths(root: Path) -> List[str]:
             continue
         rel = path.relative_to(root).as_posix()
         if path.suffix == ".ts":
-            if '".agents/hooks/aidlc_hook.py"' in text and "findHookScript" not in text:
+            has_rel = ('".agents/hooks/aidlc_hook.py"' in text) or ("'.agents/hooks/aidlc_hook.py'" in text)
+            if (has_rel and "findHookScript" not in text) or "findHookScript" not in text:
                 issues.append(f"{harness} ({rel}): relative `.agents/hooks/aidlc_hook.py` path; re-run `enable.py {harness}`")
-        elif BARE_RELATIVE_HOOK_RE.search(text):
-            issues.append(f"{harness} ({rel}): bare relative hook path; re-run `enable.py {harness}`")
+            continue
+
+        # Parse JSON command fields where possible so regex handles quoting/escaping accurately
+        commands: List[str] = []
+        try:
+            commands = _iter_command_strings(json.loads(text))
+        except Exception:
+            commands = [text]
+
+        for cmd in commands:
+            if MARKER_SUBSTR not in cmd:
+                continue
+            if BARE_RELATIVE_HOOK_RE.search(cmd):
+                issues.append(f"{harness} ({rel}): bare relative hook path; re-run `enable.py {harness}`")
+                break
+            if "exit 0" not in cmd:
+                issues.append(f"{harness} ({rel}): missing fail-open `exit 0` guard; re-run `enable.py {harness}`")
+                break
     return issues
 
 
@@ -420,6 +522,9 @@ def main(argv: List[str] | None = None) -> int:
 
     root = repo_root()
 
+    if args.refresh and args.uninstall:
+        parser.error("--refresh cannot be combined with --uninstall")
+
     if args.mode:
         set_mode(root, args.mode)
         print(f"Set AI-DLC Lite hook mode to: {args.mode}")
@@ -427,8 +532,9 @@ def main(argv: List[str] | None = None) -> int:
     if args.sync_gitignore:
         print(sync_gitignore(root))
 
+    explicit_targets: set[str] = set()
     resolved: List[str] = []
-    if args.refresh and not args.uninstall:
+    if args.refresh:
         st_cur = check_status(root)
         for h, active in st_cur["harnesses"].items():
             if active:
@@ -438,8 +544,10 @@ def main(argv: List[str] | None = None) -> int:
         for t in args.targets:
             if t == "all":
                 resolved.extend(HARNESSES)
+                explicit_targets.update(HARNESSES)
             elif t in HARNESSES:
                 resolved.append(t)
+                explicit_targets.add(t)
             else:
                 parser.error(f"Unknown harness '{t}'. Choose from: {', '.join(HARNESSES)}, all")
 
@@ -450,7 +558,10 @@ def main(argv: List[str] | None = None) -> int:
             if h in seen:
                 continue
             seen.add(h)
-            msg = uninstall_harness(root, h) if args.uninstall else install_harness(root, h)
+            if args.uninstall:
+                msg = uninstall_harness(root, h)
+            else:
+                msg = install_harness(root, h, preserve_disabled=(h not in explicit_targets))
             print(msg)
 
     if args.check_hook_paths:

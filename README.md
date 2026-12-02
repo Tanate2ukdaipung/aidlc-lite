@@ -128,7 +128,7 @@ python3 scripts/build_release.py --verify
    - `/aidlc --status` / `/aidlc --resume` — Check progress or resume across sessions.
    - `/aidlc-<stage>` — Run any individual stage in isolation (e.g., `/aidlc-requirements-analysis`, `/aidlc-domain-design`).
 
-## Optional Universal Hooks & Team-Scale CLI (`v0.4.0` — Python 3 Stdlib, Zero Bun)
+## Optional Universal Hooks & Team-Scale CLI (`v0.4.1` — Python 3 Stdlib, Zero Bun)
 
 AI-DLC Lite works 100% as pure Markdown (`v0.1.0`), and ships **10 lightweight, advisory-by-default hooks** plus a **unified zero-Bun CLI** written purely in **Python 3 stdlib** (`.agents/hooks/aidlc_hook.py`, `.agents/hooks/aidlc_cli.py`, `.agents/hooks/lib/` — zero Bun, zero `npm`/`pip` packages, zero `~/.kiro/settings/permissions.yaml` edits).
 
@@ -162,8 +162,12 @@ AI-DLC Lite works 100% as pure Markdown (`v0.1.0`), and ships **10 lightweight, 
 `.agents/hooks.json` (Antigravity / Gemini CLI) is active out of the box in `advisory` mode. Activate or disable any harness safely without clobbering your existing hooks:
 
 ```bash
-# Check current mode and enabled harnesses
+# Check current mode, hook-path health, and enabled harnesses
 python3 .agents/hooks/enable.py --status
+python3 .agents/hooks/enable.py --check-hook-paths
+
+# Refresh already-enabled harness configs after upgrading AI-DLC Lite
+python3 .agents/hooks/enable.py --refresh
 
 # Enable hooks for one or more harnesses:
 # antigravity | claude | codex | cursor | copilot | kiro-ide | kiro-cli | opencode | all
@@ -181,7 +185,7 @@ python3 .agents/hooks/enable.py claude --uninstall
 # (preserves all project/user-specific ignore rules above and below)
 python3 .agents/hooks/enable.py --sync-gitignore
 
-# Run full unit test suite (hook core + v0.4.0 team-scale modules)
+# Run full unit test suite (hook core + team-scale modules + release bundler)
 python3 -m unittest discover -s .agents/hooks/tests -v
 ```
 

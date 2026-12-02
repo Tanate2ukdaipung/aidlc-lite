@@ -14,7 +14,7 @@ Non-destructive guarantees:
 Usage:
   python3 install.py /path/to/target-repo
   python3 install.py /path/to/target-repo --harness antigravity claude --mode advisory --verify
-  python3 install.py --from-archive dist/aidlc-lite-v0.4.0.tar.gz /path/to/target-repo
+  python3 install.py --from-archive dist/aidlc-lite-v0.4.1.tar.gz /path/to/target-repo
   python3 install.py /path/to/target-repo --dry-run
   python3 install.py /path/to/target-repo --uninstall
 """
@@ -81,7 +81,7 @@ def read_version(source_root: Path) -> str:
                 return ver.strip()
         except Exception:
             pass
-    return "0.4.0"
+    return "0.4.1"
 
 
 def _is_safe_member_path(base: Path, member_name: str) -> bool:
@@ -161,7 +161,10 @@ def _merge_hooks_json(src_path: Path, dst_path: Path, *, dry_run: bool) -> str:
 
     merged = dict(existing)
     if "aidlc-lite" in src_data:
-        merged["aidlc-lite"] = src_data["aidlc-lite"]
+        entry = dict(src_data["aidlc-lite"])
+        if isinstance(existing.get("aidlc-lite"), dict) and existing["aidlc-lite"].get("enabled") is False:
+            entry["enabled"] = False
+        merged["aidlc-lite"] = entry
     if not dry_run:
         dst_path.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
     return "merged aidlc-lite entry into .agents/hooks.json (preserved user entries)"
@@ -385,9 +388,30 @@ def install_into_repo(
     # 5. Sync managed .gitignore block + optional harness activation / mode via target's enable.py
     enabler = target_root / ".agents" / "hooks" / "enable.py"
     if dry_run:
-        print("  - [dry-run] would run `python3 .agents/hooks/enable.py --sync-gitignore`")
+        existing_harnesses: List[str] = []
+        if (target_root / ".agents" / "hooks.json").is_file():
+            existing_harnesses.append("antigravity")
+        if (target_root / ".claude" / "settings.json").is_file():
+            existing_harnesses.append("claude")
+        if (target_root / ".codex" / "hooks.json").is_file():
+            existing_harnesses.append("codex")
+        if (target_root / ".cursor" / "hooks.json").is_file():
+            existing_harnesses.append("cursor")
+        if (target_root / ".github" / "hooks" / "aidlc.json").is_file():
+            existing_harnesses.append("copilot")
+        if any((target_root / ".kiro" / "hooks").glob("aidlc-lite-*.json")):
+            existing_harnesses.append("kiro-ide")
+        if (target_root / ".kiro" / "hooks" / "aidlc-lite.kiro.hook").is_file():
+            existing_harnesses.append("kiro-cli")
+        if (target_root / ".opencode" / "plugin" / "aidlc-lite.ts").is_file():
+            existing_harnesses.append("opencode")
+        print("  - [dry-run] would run `python3 .agents/hooks/enable.py --sync-gitignore --refresh`")
+        if existing_harnesses:
+            print(f"  - [dry-run] would refresh existing harness configs: {', '.join(existing_harnesses)}")
         if harnesses or mode:
-            print(f"  - [dry-run] would configure harnesses={harnesses or ['antigravity']} mode={mode or '(unchanged)'}")
+            print(f"  - [dry-run] would configure harnesses={harnesses or ['(existing)']} mode={mode or '(unchanged)'}")
+        if verify:
+            print("  - [dry-run] would run post-install verification (--status, --check-hook-paths, statusline, workspace doctor)")
         return 0
 
     cmd = [sys.executable, str(enabler), "--sync-gitignore", "--refresh"]

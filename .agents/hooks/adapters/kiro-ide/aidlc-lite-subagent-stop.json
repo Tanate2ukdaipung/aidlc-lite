@@ -7,7 +7,7 @@
       "description": "Logs subagent completion checkpoints to audit shards.",
       "action": {
         "type": "command",
-        "command": "sh -c 'r=\"${KIRO_PROJECT_DIR:-}\"; [ -f \"$r/.agents/hooks/aidlc_hook.py\" ] || { d=\"$PWD\"; while [ \"$d\" != \"/\" ] && [ ! -f \"$d/.agents/hooks/aidlc_hook.py\" ]; do d=\"$(dirname \"$d\")\"; done; r=\"$d\"; }; f=\"$r/.agents/hooks/aidlc_hook.py\"; [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1 && exec python3 \"$f\" \"$@\" || exit 0' _ --harness kiro-ide --event subagent-stop"
+        "command": "sh -c 'if [ -n \"${KIRO_PROJECT_DIR:-}\" ]; then r=\"$KIRO_PROJECT_DIR\"; else d=\"$(pwd -P 2>/dev/null || printf \"%s\" \"${PWD:-.}\")\"; h=\"${HOME:-}\"; hp=\"\"; [ -n \"$h\" ] && hp=\"$(cd \"$h\" 2>/dev/null && pwd -P || printf \"%s\" \"$h\")\"; case \"$d\" in /|/tmp|/var/tmp|/private/tmp|\"$h\"|\"$hp\") r=\"\" ;; *) while [ ! -f \"$d/.agents/hooks/aidlc_hook.py\" ]; do p=\"$(dirname \"$d\")\"; case \"$p\" in \"$d\"|/|/tmp|/var/tmp|/private/tmp|\"$h\"|\"$hp\") break ;; esac; d=\"$p\"; done; r=\"$d\" ;; esac; fi; f=\"$r/.agents/hooks/aidlc_hook.py\"; if [ -n \"$r\" ] && [ -f \"$f\" ]; then for py in python3 python; do command -v \"$py\" >/dev/null 2>&1 || continue; \"$py\" \"$f\" \"$@\"; rc=$?; [ \"$rc\" -eq 0 ] && exit 0; [ \"$rc\" -eq 2 ] && exit 2; [ \"$rc\" -eq 9009 ] || [ \"$rc\" -eq 127 ] || [ \"$rc\" -eq 126 ] || break; done; fi; exit 0' _ --harness kiro-ide --event subagent-stop"
       }
     }
   ]

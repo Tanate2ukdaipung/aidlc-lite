@@ -2,18 +2,47 @@
 // Thin shim forwarding OpenCode lifecycle events to .agents/hooks/aidlc_hook.py (Python 3 stdlib, zero Bun).
 
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
+function safeRealpath(p: string): string {
+  try {
+    return realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+function stopBoundaries(): Set<string> {
+  const raw = [
+    os.tmpdir(),
+    os.homedir(),
+    "/tmp",
+    "/var/tmp",
+    "/private/tmp",
+  ].filter(Boolean);
+  const out = new Set<string>();
+  for (const p of raw) {
+    out.add(path.resolve(p));
+    out.add(safeRealpath(p));
+  }
+  return out;
+}
+
 function findHookScript(startDir: string): string | null {
-  let cur = path.resolve(startDir);
+  const stops = stopBoundaries();
+  let cur = safeRealpath(startDir);
   while (true) {
+    if (stops.has(cur)) {
+      return null;
+    }
     const candidate = path.join(cur, ".agents", "hooks", "aidlc_hook.py");
     if (existsSync(candidate)) {
       return candidate;
     }
     const parent = path.dirname(cur);
-    if (parent === cur) {
+    if (parent === cur || stops.has(parent)) {
       return null;
     }
     cur = parent;
@@ -28,18 +57,34 @@ function runAidlcHook(event: string, payload: Record<string, unknown>) {
       // Fail open when hook script is not found so tools are never blocked.
       return { status: 0, data: {} };
     }
-    const res = spawnSync(
-      "python3",
-      [scriptPath, "--harness", "opencode", "--event", event],
-      {
-        input: JSON.stringify(payload),
-        encoding: "utf-8",
-        timeout: 10_000,
+    const input = JSON.stringify(payload);
+    for (const py of ["python3", "python"]) {
+      const res = spawnSync(
+        py,
+        [scriptPath, "--harness", "opencode", "--event", event],
+        {
+          input,
+          encoding: "utf-8",
+          timeout: 10_000,
+        }
+      );
+      if (res.error || res.status === 9009 || res.status === 127 || res.status === 126) {
+        continue;
       }
-    );
-    const stdout = (res.stdout || "").trim();
-    const parsed = stdout ? JSON.parse(stdout) : {};
-    return { status: res.status ?? 0, data: parsed };
+      const stdout = (res.stdout || "").trim();
+      let parsed: Record<string, unknown> = {};
+      if (stdout) {
+        try {
+          parsed = JSON.parse(stdout);
+        } catch {
+          // Never swallow a strict exit code 2 due to stray warnings on stdout.
+          parsed = {};
+        }
+      }
+      const status = res.status === 2 ? 2 : 0;
+      return { status, data: parsed };
+    }
+    return { status: 0, data: {} };
   } catch {
     return { status: 0, data: {} };
   }
@@ -63,7 +108,7 @@ export const AidlcLitePlugin = async ({ directory }: { directory?: string }) => 
         args: input?.args || {},
       });
       if (status === 2 || data?.decision === "block") {
-        throw new Error(data?.reason || "Blocked by AI-DLC Lite strict hook.");
+        throw new Error(String(data?.reason || "Blocked by AI-DLC Lite strict hook."));
       }
     },
     "tool.execute.after": async (input: { tool?: string; args?: Record<string, unknown> }) => {

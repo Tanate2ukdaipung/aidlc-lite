@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI-DLC Lite v0.4.0 — Unified Zero-Bun Team-Scale Utility CLI (Python 3 stdlib).
+AI-DLC Lite v0.4.1 — Unified Zero-Bun Team-Scale Utility CLI (Python 3 stdlib).
 
 Subcommands:
   audit       replay | count                     (#1 Per-clone audit shards)
