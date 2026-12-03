@@ -158,10 +158,10 @@ def build_shell_hook_command(
     walk = (
         'd="$(pwd -P 2>/dev/null || printf "%s" "${PWD:-.}")"; '
         'h="${HOME:-}"; hp=""; [ -n "$h" ] && hp="$(cd "$h" 2>/dev/null && pwd -P || printf "%s" "$h")"; '
-        'case "$d" in /|/tmp|/var/tmp|/private/tmp|"$h"|"$hp") r="" ;; '
+        'case "$d" in /|/tmp|/var/tmp|/private/tmp|/private/var/tmp|"$h"|"$hp") r="" ;; '
         '*) while [ ! -f "$d/.agents/hooks/aidlc_hook.py" ]; do '
         'p="$(dirname "$d")"; '
-        'case "$p" in "$d"|/|/tmp|/var/tmp|/private/tmp|"$h"|"$hp") break ;; esac; '
+        'case "$p" in "$d"|/|/tmp|/var/tmp|/private/tmp|/private/var/tmp|"$h"|"$hp") break ;; esac; '
         'd="$p"; done; r="$d" ;; esac'
     )
     if env_var:
@@ -196,9 +196,10 @@ def build_powershell_hook_command(harness: str, event: str) -> str:
         "$d=(Get-Location).Path; "
         "$stop=@([IO.Path]::GetTempPath().TrimEnd('\\','/'), ($env:TEMP -replace '[\\\\/]+$',''), ($HOME -replace '[\\\\/]+$','')); "
         "$f=$null; "
-        "while($d){ $nd=$d.TrimEnd('\\','/'); if($stop -contains $nd){break}; "
+        "while($d){ $p=Split-Path $d -Parent; if(-not $p -or $p -eq $d){break}; "
+        "$nd=$d.TrimEnd('\\','/'); if($stop -contains $nd){break}; "
         "$c=Join-Path $d '.agents/hooks/aidlc_hook.py'; if(Test-Path $c -PathType Leaf){$f=$c; break}; "
-        "$p=Split-Path $d -Parent; if(-not $p -or $p -eq $d){break}; $d=$p }; "
+        "$d=$p }; "
         "if($f){ foreach($cmd in @('python3','python')){ "
         "$py=Get-Command $cmd -ErrorAction SilentlyContinue; if(-not $py){continue}; "
         f"& $py.Source $f --harness {harness} --event {event}; "
@@ -460,7 +461,7 @@ def check_hook_paths(root: Path) -> List[str]:
         rel = path.relative_to(root).as_posix()
         if path.suffix == ".ts":
             has_rel = ('".agents/hooks/aidlc_hook.py"' in text) or ("'.agents/hooks/aidlc_hook.py'" in text)
-            if (has_rel and "findHookScript" not in text) or "findHookScript" not in text:
+            if has_rel or "findHookScript" not in text:
                 issues.append(f"{harness} ({rel}): relative `.agents/hooks/aidlc_hook.py` path; re-run `enable.py {harness}`")
             continue
 

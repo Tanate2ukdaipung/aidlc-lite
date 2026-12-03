@@ -388,14 +388,20 @@ def install_into_repo(
     # 5. Sync managed .gitignore block + optional harness activation / mode via target's enable.py
     enabler = target_root / ".agents" / "hooks" / "enable.py"
     if dry_run:
+        def _file_has_marker(p: Path, marker: str = "aidlc_hook.py") -> bool:
+            try:
+                return p.is_file() and marker in p.read_text(encoding="utf-8", errors="ignore")
+            except Exception:
+                return False
+
         existing_harnesses: List[str] = []
-        if (target_root / ".agents" / "hooks.json").is_file():
+        if _file_has_marker(target_root / ".agents" / "hooks.json", "aidlc-lite"):
             existing_harnesses.append("antigravity")
-        if (target_root / ".claude" / "settings.json").is_file():
+        if _file_has_marker(target_root / ".claude" / "settings.json"):
             existing_harnesses.append("claude")
-        if (target_root / ".codex" / "hooks.json").is_file():
+        if _file_has_marker(target_root / ".codex" / "hooks.json"):
             existing_harnesses.append("codex")
-        if (target_root / ".cursor" / "hooks.json").is_file():
+        if _file_has_marker(target_root / ".cursor" / "hooks.json"):
             existing_harnesses.append("cursor")
         if (target_root / ".github" / "hooks" / "aidlc.json").is_file():
             existing_harnesses.append("copilot")

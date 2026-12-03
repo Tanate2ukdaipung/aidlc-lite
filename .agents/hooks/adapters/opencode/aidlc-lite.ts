@@ -34,15 +34,15 @@ function findHookScript(startDir: string): string | null {
   const stops = stopBoundaries();
   let cur = safeRealpath(startDir);
   while (true) {
-    if (stops.has(cur)) {
+    const parent = path.dirname(cur);
+    if (parent === cur || stops.has(cur)) {
       return null;
     }
     const candidate = path.join(cur, ".agents", "hooks", "aidlc_hook.py");
     if (existsSync(candidate)) {
       return candidate;
     }
-    const parent = path.dirname(cur);
-    if (parent === cur || stops.has(parent)) {
+    if (stops.has(parent)) {
       return null;
     }
     cur = parent;

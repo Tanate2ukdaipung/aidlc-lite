@@ -31,6 +31,7 @@ def invoke_hook(
         "AIDLC_ALLOW_DESTRUCTIVE",
         "AIDLC_WORKSPACE_ROOT",
         "CLAUDE_PROJECT_DIR",
+        "GEMINI_PROJECT_DIR",
         "KIRO_PROJECT_DIR",
         "CURSOR_PROJECT_DIR",
         "CODEX_PROJECT_DIR",
@@ -699,6 +700,22 @@ class TestAidlcLiteHooks(unittest.TestCase):
                             enable.build_powershell_hook_command(harness, ev),
                             f"PowerShell drift in {path} ({ev_key})",
                         )
+
+        # Also verify all 4 kiro-ide adapter files match canonical builder
+        kiro_ide_events = {
+            "aidlc-lite-session-start.json": "session-start",
+            "aidlc-lite-pre-tool.json": "pre-tool",
+            "aidlc-lite-post-tool.json": "post-tool",
+            "aidlc-lite-subagent-stop.json": "subagent-stop",
+        }
+        for fname, ev in kiro_ide_events.items():
+            kpath = ADAPTERS_DIR / "kiro-ide" / fname
+            kcmd = json.loads(kpath.read_text(encoding="utf-8"))["hooks"][0]["action"]["command"]
+            self.assertEqual(
+                kcmd,
+                enable.build_shell_hook_command("kiro-ide", ev, env_var="KIRO_PROJECT_DIR"),
+                f"Drift detected in {kpath}",
+            )
 
         # 2. Execute all 7 POSIX adapters inside a workspace path WITH SPACES & parens
         spaced_root = self.tmp / "my repo (space)"
