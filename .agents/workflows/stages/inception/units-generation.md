@@ -26,6 +26,10 @@ consumes:
     required: true
   - artifact: stories
     required: false
+  - artifact: mockups
+    required: false
+  - artifact: interaction-spec
+    required: false
 requires_stage:
   - domain-design
 sensors:
@@ -58,6 +62,7 @@ NOTE: **Stage 2.7 produces the dependency DAG (topology). Stage 2.9 Delivery Pla
 - Read the Architecture Decision Records from `<record>/inception/domain-design/decisions.md` (if produced) — the boundary/ownership ADRs constrain how components may be grouped into units (a decision to keep two components separately deployable, for instance, forbids bundling them into one unit)
 - Read `<record>/inception/requirements-analysis/requirements.md`
 - Read `<record>/inception/user-stories/stories.md` (if produced)
+- Read `<record>/inception/refined-mockups/mockups.md` and `interaction-spec.md` (if produced) — they list the screens, controls and commands the stories are reached through, and each one needs a Unit that builds it
 
 ### Step 2: Create Decomposition Plan with Questions
 
@@ -100,6 +105,14 @@ Based on the approved plan, generate 4 artifacts in `<record>/inception/units-ge
 - Unit kind per unit: `service` | `spec` | `ui` | `packaging` | `library` (what the unit IS, which drives which construction design artifacts apply to it: a spec owes no scalability doc, a packaging unit no business-logic model). `service` = a deployed executable; `spec` = a contract/schema consumed in place; `ui` = a frontend surface; `packaging` = build/distribution artefacts; `library` = reusable code with no standalone runtime. Omit only if none genuinely fits; an untagged unit receives the full design-artifact matrix.
 - Implementation notes and constraints per unit
 
+When the walking skeleton is on for this scope, shape the first Unit in the
+dependency order as the smallest working integrated slice, with enough real
+implementation to exercise its integration path end to end. Do not make it only
+an isolated design document or a layer that cannot run without later Units.
+Respect genuine dependencies; resolve an incompatible decomposition with the
+person before approving it. Economic priorities for the remaining work still
+belong to Delivery Planning.
+
 **unit-of-work-dependency.md:**
 - Dependency DAG between units (directed edges: "A depends on B"). Must be cycle-free.
 - Integration points between units (APIs, shared data, events)
@@ -121,15 +134,21 @@ units:
 NOTE: This artifact describes topology only. It does NOT pick a single "recommended build order" or identify a critical path — those are economic decisions made in 2.9 (Delivery Planning) using this DAG as input.
 
 **unit-of-work-story-map.md:**
-- Each user story mapped by `USx.y` ID to its implementing Unit `U{n}` ID and directory name
-- Stories that span multiple units (cross-cutting concerns)
+- One row per upstream item. When `stories.md` is produced, key every row by `USx.y` and map it to its implementing Unit `U{n}` ID and directory name; otherwise key rows by `FR`. A requirement with sub-requirements (`FR1` beside `FR1.1`) is traced through its sub-requirements.
+- Rows that span multiple units (cross-cutting concerns)
+- When mockups were produced, every screen, control and command they show belongs to a Unit whose responsibilities in `unit-of-work.md` say it builds it. A screen no Unit's responsibilities name is a gap in the plan, not a detail for Functional Design to find.
+- With `stories.md`, a story whose row names only `library`, `spec` or `packaging` Units also names the Unit that builds its screen, command or endpoint, or says how it is reached in a column headed `Reached through`: `existing: <where>` when the product already has the place, `interface` when its caller is a developer or another system.
+- A story the person decides no Unit builds, because it is handled outside Construction (in Operation, say): write `none` in its Units cell and give its `traceability.json` row `Deferred` with the reason and where it is handled as the `target`. `N/A` does not settle it.
+- A finished Unit keeps its built work as it is: give it no new story or criterion.
 - Story implementation order within each unit
-- Coverage verification: every story assigned, every unit has stories
+- Coverage verification: every enumerated ID assigned, every unit has rows
 
 Create `<record>/inception/units-generation/traceability.json`. When
-`stories.md` exists, enumerate every `USx.y`; otherwise enumerate every `FR`.
+`stories.md` exists, enumerate every `USx.y`; otherwise enumerate every `FR`
+(a requirement with sub-requirements is enumerated through its `FR{n}.{m}` IDs).
 Each `OK` target is one Unit ID or construction directory that also appears on
-the story's row in `unit-of-work-story-map.md`:
+the ID's row in `unit-of-work-story-map.md`. `Deferred` and `N/A` rows need a
+non-empty `target` that gives the reason:
 
 ```json
 {

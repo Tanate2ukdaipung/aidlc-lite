@@ -14,7 +14,7 @@ Non-destructive guarantees:
 Usage:
   python3 install.py /path/to/target-repo
   python3 install.py /path/to/target-repo --harness antigravity claude --mode advisory --verify
-  python3 install.py --from-archive dist/aidlc-lite-v0.4.1.tar.gz /path/to/target-repo
+  python3 install.py --from-archive dist/aidlc-lite-v0.5.0.tar.gz /path/to/target-repo
   python3 install.py /path/to/target-repo --dry-run
   python3 install.py /path/to/target-repo --uninstall
 """
@@ -81,7 +81,7 @@ def read_version(source_root: Path) -> str:
                 return ver.strip()
         except Exception:
             pass
-    return "0.4.1"
+    return "0.5.0"
 
 
 def _is_safe_member_path(base: Path, member_name: str) -> bool:

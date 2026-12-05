@@ -1,12 +1,12 @@
 ---
 name: aidlc-core
-description: Core AI-DLC Lite v2.7.0 methodology rules — voice contract, human approval gates, state & audit tracking, advisory quality checks, and untrusted-data boundaries.
+description: Core AI-DLC Lite v2.11.5 methodology rules — voice contract, human approval gates, state & audit tracking, advisory quality checks, and untrusted-data boundaries.
 trigger: always_on
 ---
 
 # AI-DLC Lite — Core Rules
 
-These rules govern all AI-DLC Lite workflows in this workspace. They preserve the full **AI-DLC v2.7.0** methodology in pure Markdown with zero runtime dependencies (no Bun, no CLI tools, no blocking hooks).
+These rules govern all AI-DLC Lite workflows in this workspace. They preserve the full **AI-DLC v2.11.5** methodology in pure Markdown with zero runtime dependencies (no Bun, no CLI tools, no blocking hooks).
 
 ## 1. Orchestration Authority
 
@@ -32,6 +32,10 @@ You are a teammate helping build the user's software — not a framework narrati
 - **Pre-generation summary stop**: Whenever a stage runs a Q&A round (via a `*-questions.md` file or chat), present a consolidated summary of decisions and wait for explicit user confirmation **before** generating the stage's primary deliverable artifacts.
 - **Code Generation plan approval**: Always produce `code-generation-plan.md` first and wait for explicit user approval **before** creating or modifying application source code.
 - **Keep / Modify / Redo**: If the user requests changes at a gate, record the feedback in `audit.md`, revise the artifact, re-run any configured advisory review, and re-present the gate.
+- **Read replies in the person's own words**: "approved", a number, or "looks fine but rename the handler" each do what they say. Record every answer with what the person wrote. Never record an answer the person was not shown or did not give; a choice you made yourself is recorded as left to you.
+- **An approval is taken once**: "Fix R-01 and R-02 as suggested, then go on" at a gate approves it after you make the fix. Do not show the gate again for a second approval unless the fix changed something the person did not ask for.
+- **Plan approval holds only while the plan holds**: when the person approves a code plan, run `python3 .agents/hooks/aidlc_cli.py plan stamp` to record a fingerprint of `code-generation-plan.md` and `unit-test-instructions.md`. If either changes afterwards (`plan status` says `changed`), the approval no longer stands: say what changed, reset `[Answer]:` to blank, and ask again before touching application code. A plan approved before stamping existed stays approved.
+- **Quick requests are done at once**: a scope change, `--skip`, `--add`, or a Construction setting said in chat applies immediately, with one line naming the way back. Ask only when the request is ambiguous or would discard finished work.
 
 ## 4. Direct Markdown State, Audit, and Diary Tracking
 
@@ -67,3 +71,22 @@ Whenever a protocol or stage specifies a ` ```question ` block:
 - Validate Mermaid diagram syntax before writing and include a brief plain-text fallback.
 - Check generated Markdown for escaping issues and broken links.
 - **Keep shell sessions at the repository root**: avoid persistent `cd <subdir>` in shared shell tools; prefer subshells `(cd <subdir> && ...)` or absolute / repo-root paths so relative tooling and hooks never lose workspace context.
+
+## 9. Ceremony Settings (per scope, overridable per intent)
+
+Each scope sets six switches in its frontmatter; `aidlc-state.md` records the values in effect under **Scope Configuration**. Read them from the state file, not from memory. If the fields are absent (an intent created before 0.5.0), use the scope's frontmatter values.
+
+- **Guard Policy** (`off` | `relaxed` | `strict`): `off` records and announces inputs that changed after an approval in one line instead of reopening it. Human approval gates and the audit trail apply at every level. A team memory holding `Mode: strict` always wins over the scope default. Only the person can lower a setting the team locked.
+- **Sensors** (`on` | `off`): run the advisory pre-gate checklists from Section 5. When `off`, skip them and say nothing.
+- **Learnings** (`on` | `off`): when `on`, ask "Keep that for next time?" only after the person corrected you in a stage. When `off`, ask nothing.
+- **Summary Confirmation** (`on` | `off`): applies the pre-generation summary stop in Section 3. When `off`, generate directly from the recorded answers with no confirmation question.
+- **Plan Approval** (`on` | `off`): when `off`, show one line naming `code-generation-plan.md`, then start Code Generation. Say the person can ask to review a plan or to be asked about every plan. The hook honors `Plan Approval: off` in `aidlc-state.md`.
+- **Collaborators** (`on` | `off`): when `off`, each stage runs with its lead agent only and the stage's `support_agents` are not brought in.
+
+Switches are changed per intent with `/aidlc --sensors|--learnings|--summary-confirmation|--plan-approval|--collaborators on|off` and `--guard-policy off|relaxed|strict`. Apply the change at once, update `aidlc-state.md`, append `CEREMONY_CHANGED` (setting, old, new) to the audit trail, and name the way back in one line.
+
+## 10. Markdown Hygiene for Appends
+
+- When appending a bullet under a `## ` heading in a method or memory file, keep exactly one blank line between it and the next `## ` heading. Do not add a trailing blank line at end of file.
+- A summary confirmation stays valid when an `## Assumption Confirmation` section is appended after a blank-delimited `---` divider. Substantive edits to the confirmed answers still need a new confirmation.
+- When a review-findings table row has the wrong number of cells, report the actual and expected cell counts and the expected column order. Suggest a missing value or an unescaped `|` in an earlier cell. Do not guess which column was omitted, and do not close the review until the row is corrected.

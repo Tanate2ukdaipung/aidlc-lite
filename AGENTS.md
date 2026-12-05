@@ -1,10 +1,10 @@
-# AI-DLC Lite (v2.7.0 Methodology — Pure Markdown)
+# AI-DLC Lite (v2.11.5 Methodology — Pure Markdown)
 
-This workspace uses **AI-DLC Lite** — a pure-Markdown, cross-harness adaptation of the **AI-Driven Development Life Cycle (AI-DLC) v2.7.0** methodology.
+This workspace uses **AI-DLC Lite** — a pure-Markdown, cross-harness adaptation of the **AI-Driven Development Life Cycle (AI-DLC) v2.11.5** methodology.
 
 - **Zero runtime dependencies**: No `bun`, no TypeScript CLI tools, no strict hook scripts, and no home-directory permission files.
 - **Industry-standard layout**: Works across Antigravity, Kiro IDE/CLI, Claude Code, Cursor, OpenAI Codex, GitHub Copilot, OpenCode, Windsurf, and any agent that reads `AGENTS.md` and `.agents/`.
-- **Full v2.7.0 methodology**: All 11 scopes, 4 lifecycle phases (+ initialization), 33 stages, 14 domain-expert & reviewer personas, layered `org → team → project → phase` policy memory, and 6 pre-gate quality checklists.
+- **v2.11.5 workflow methodology (engine-free)**: All 11 scopes, 4 lifecycle phases (+ initialization), 33 stages, 14 domain-expert & reviewer personas, layered `org → team → project → phase` policy memory, and 6 pre-gate quality checklists.
 
 ## Quick Start
 
@@ -21,7 +21,7 @@ Invoke `/aidlc` (or ask the agent to run the `aidlc` skill) followed by what you
 - `/aidlc --review <adversarial|advisory|none>` — Override stage review intensity.
 - `/aidlc compose "<task>"` — Propose a tailored stage plan (stops for approval before changing the workflow).
 - `/aidlc --doctor` — Validate workspace files and active workflow state.
-- `/aidlc --version` — Print the AI-DLC Lite version (`0.4.1`, based on AI-DLC v2.7.0 methodology).
+- `/aidlc --version` — Print the AI-DLC Lite version (`0.5.0`, based on AI-DLC v2.11.5 methodology).
 
 You can also invoke any stage directly via its skill (e.g., `/aidlc-requirements-analysis`, `/aidlc-domain-design`, `/aidlc-code-generation`) or scope shortcut (`/aidlc-express`, `/aidlc-feature`, `/aidlc-bugfix`, `/aidlc-mvp`, `/aidlc-security-patch`).
 

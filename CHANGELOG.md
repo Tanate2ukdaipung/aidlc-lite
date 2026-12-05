@@ -2,6 +2,34 @@
 
 All notable changes to **AI-DLC Lite** are documented in this file.
 
+## [0.5.0] - 2026-12-05
+
+Aligns the methodology with upstream **AI-DLC v2.11.5** (from v2.7.0). Engine-only upstream features (compiled stage graph and receipts, native `aidlc` binary and installer, plugin system, swarm/wave dispatch, reviewer-scope enforcement) are intentionally not ported.
+
+### Changed
+- **Scope ceremony model**: every scope now sets `guard_policy`, `sensors`, `learnings`, `summary_confirmation`, `plan_approval` and `collaborators` (defaults: Guard Policy `off` and Collaborators `off` everywhere except `enterprise`). `bugfix`, `refactor` and `security-patch` carry `existing_code: true`. `/aidlc` gains `--sensors`, `--learnings`, `--summary-confirmation`, `--plan-approval`, `--collaborators` and `--guard-policy`; `aidlc-state.md` records the values; the plan-approval hook honors `Plan Approval: off`.
+- **`classic` is now 18 stages** (Inception and Construction through Build and Test; no walking skeleton, no CI Pipeline, no Operation). The previous 26-stage shape lives on as `workshop`. Existing intents keep the stage list in their state file.
+- **`infra` is now 15 stages**: Code Generation writes the IaC under plan approval and Build and Test runs its static checks.
+- **Learnings step asks only after a correction** (or keeps what you ask it to keep), before the gate. The standing "Anything to add for next time?" question is removed.
+- **Approval rules**: replies are read in your own words, an approval is taken once, quick requests (scope change, `--skip`, `--add`) are done at once with the way back named.
+- **Units**: rows keyed by `USx.y` (or `FR`), every mockup screen needs a Unit, `Reached through` answers for library/spec/packaging-only stories, `Deferred` rows for stories handled outside Construction. `refined-mockups` runs for any UI project.
+- **Composer**: a project type you name wins over the scan, typed `--skip`/`--add` are kept, proposals carry guard policy and settings, a custom plan stays with its intent, and **Approve and save as scope** writes a reusable scope.
+- **Unit branches and worktrees are scoped per intent** (`aidlc/<intent>/<unit>`, worktree `<repo>-<intent>-<unit>`). Existing claims keep their recorded branch.
+- Sensor checklists (traceability, claim-sources, required-sections, upstream-coverage) carry the new upstream rules; `aidlc-core.md` gains ceremony and Markdown-hygiene sections.
+
+### Added
+- **Plan fingerprint** (`lib/plan_fingerprint.py`, `aidlc_cli.py plan stamp|status|show`): the approved code plan and unit-test instructions are hashed at approval; the plan guard treats a changed plan as unapproved. Plans approved before stamping stay approved.
+- **`aidlc_cli.py workspace add-repo`** and `/aidlc intent add-repo`, with `knowledge/aidlc-shared/adding-a-repo.md`.
+- **Commands**: `--project-type greenfield|brownfield`, `--skip`/`--add <stage>`, `intent archive|unarchive|list --all` (archived intents are not resumed), and a bare `/aidlc` that resumes without a menu.
+- **Protocol modules**: `stage-protocol-summary`, `-learnings`, `-collaborators`, `-loopback`, `-checkpoint`, `-reviewer-unit` (14 protocols in total), loaded only when the matching switch or Construction event applies.
+- **Construction behavior**: finished Units stay finished across scope changes, jumps and redos; the person's own files are protected; test commands run from the project root; confirmed system-package installs; bounded Build and Test loop-back (max 3 per intent); a recorded, person-approved Construction Verification Command at checkpoints.
+- `knowledge/aidlc-product-agent/corner-checklist.md`, wired into requirements-analysis and functional-design.
+- Drift tests: `test_scopes.py`, `test_upstream_content.py`, plus hook tests for the plan fingerprint, `Plan Approval: off` and archived intents.
+
+### Upgrade notes
+- Run `install.py --verify` to refresh hook configs; no state migration is needed. Intents created before 0.5.0 have no ceremony fields in `aidlc-state.md`; agents read them from the scope's frontmatter instead.
+- Teams that relied on the old 26-stage `classic` should use `--scope workshop`, or keep running existing classic intents unchanged.
+
 ## [0.4.1] - 2026-12-02
 
 ### Fixed

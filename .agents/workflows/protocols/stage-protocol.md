@@ -1,4 +1,4 @@
-# Stage Protocol — AI-DLC Lite (v2.7.0 Pure Markdown)
+# Stage Protocol — AI-DLC Lite (v2.11.5 Pure Markdown)
 
 MANDATORY: All 33 stages follow this protocol. Specialized modules extend it when needed:
 - `stage-protocol-construction.md` — Construction phase, Bolts, Units, and Code Generation plan contract
@@ -7,6 +7,12 @@ MANDATORY: All 33 stages follow this protocol. Specialized modules extend it whe
 - `stage-protocol-recovery.md` — Error recovery, missing upstream artifacts, and mid-workflow change handling
 - `stage-protocol-governance.md` — Phase boundary verification
 - `stage-protocol-swarm.md` — Parallel multi-unit Construction (optional subagent fan-out)
+- `stage-protocol-summary.md` — Consolidated summary confirmation (Summary Confirmation `on`)
+- `stage-protocol-learnings.md` — Corrections-only learnings step and stage diary (Learnings `on`)
+- `stage-protocol-collaborators.md` — Support-agent contribution files and `mob` rounds (Collaborators `on`)
+- `stage-protocol-loopback.md` — Build and Test failure loop-back to Code Generation
+- `stage-protocol-checkpoint.md` — Unit and skeleton checkpoint verification and approval
+- `stage-protocol-reviewer-unit.md` — Per-Unit review inputs and read scope
 - `stage-definition.md` — Stage frontmatter and file structure reference
 
 ---
@@ -39,11 +45,12 @@ Every user-facing stage ends with a **mandatory human approval gate**. Never aut
 2. Run every advisory checklist listed in the stage's `sensors:` frontmatter under `.agents/workflows/sensors/aidlc-<id>.md`. Fix clear defects; note any remaining advisories transparently.
 3. If the stage defines a `reviewer:` and `--review` is not `none`, run the review pass per `stage-protocol-reviewer.md`.
 4. Update `<record>/aidlc-state.md`: set the stage checkbox to `[?]` (`awaiting approval`) and update `Last Updated`.
+4a. When **Learnings: on**, take the learnings step now (`stage-protocol-learnings.md`): it asks only if the person corrected you in this stage. Otherwise skip it.
 5. Append a `STAGE_AWAITING_APPROVAL` block to `<record>/audit.md` listing the produced artifact paths.
 6. Present the completion summary and the structured approval question (`Approve`, `Request Changes`, `Other`) via `question-rendering.md`, then **STOP and wait for the user**.
 
 ### Gate Outcomes
-- **Approve**: Run the §13 Learnings check (if `memory.md` has durable observations), update `aidlc-state.md` (`[x]`, increment `Completed`, set `Last Completed Stage` and `Next Stage`), append `GATE_APPROVED` and `STAGE_COMPLETED` to `audit.md`, and advance to the next in-scope stage.
+- **Approve**: Update `aidlc-state.md` (`[x]`, increment `Completed`, set `Last Completed Stage` and `Next Stage`), append `GATE_APPROVED` and `STAGE_COMPLETED` to `audit.md`, and advance to the next in-scope stage.
 - **Request Changes**: Mark the stage `[R]` in `aidlc-state.md`, increment `Revision Count`, append `STAGE_REVISING` with the user's feedback to `audit.md`, agree on **Keep / Modify / Redo**, revise the artifacts, re-run the advisory checks and reviewer (if artifacts changed), and re-open the gate.
 
 ---
@@ -76,8 +83,8 @@ Present the interaction-mode structured question (via `question-rendering.md`):
 3. **Chat** — Discuss freely; extract concrete decisions and write them back into the questions file.
 4. **Other** — User specifies how they want to proceed.
 
-### 3.3 Contradiction Check & Pre-Generation Summary Stop (Mandatory)
-Once all questions are answered:
+### 3.3 Contradiction Check & Pre-Generation Summary Stop
+Once all questions are answered (the summary confirmation itself follows `stage-protocol-summary.md` and applies only when **Summary Confirmation: on**; when it is `off`, steps 1 and 3 still apply and you generate directly):
 1. Check for contradictions, missing details, or ambiguities across the answers; ask targeted follow-ups until resolved.
 2. Present a **Consolidated Summary of Decisions** in chat (bullets covering every resolved decision) and ask the user to confirm before generating the stage's deliverables (`Proceed to generate deliverables` / `Adjust decisions` / `Other`).
 3. Append `DECISION_RECORDED` and `QUESTION_ANSWERED` to `<record>/audit.md`.
@@ -147,7 +154,7 @@ Scale every deliverable's thoroughness to the active `Depth` in `aidlc-state.md`
 | **Comprehensive** | Enterprise-grade rigor: exhaustive NFRs, ADRs, threat models, full traceability | Deep discovery across compliance, scale, ops | Strict coverage floors, security & performance validation |
 
 ### Minimal-Depth Artifact Budget (Parity Without Bloat)
-Even at `Minimal` depth (e.g., `poc`, `express`, `bugfix`), **still create every required `produces:` deliverable** declared by the stage frontmatter so file structure stays 100% consistent with AI-DLC v2.7.0 — keep secondary files ultra-concise (5–20 lines, zero filler prose):
+Even at `Minimal` depth (e.g., `poc`, `express`, `bugfix`), **still create every required `produces:` deliverable** declared by the stage frontmatter so file structure stays 100% consistent with AI-DLC v2.11.5 — keep secondary files ultra-concise (5–20 lines, zero filler prose):
 - `stakeholder-map.md`: 1 compact table (role, goal, decision authority).
 - `unit-test-instructions.md`: exact test command, test file path(s), and requirement-to-test bullets.
 - `traceability.json`: compact JSON mapping each `FR`/`NFR`/`US` ID to its target file path (`status: "OK"`).
@@ -182,13 +189,9 @@ When transitioning from one phase to the next (e.g., Ideation → Inception, Inc
 
 ---
 
-## 13. Learnings Ritual (Post-Approval — Lightweight Mandatory Check)
+## 13. Learnings Step (Pre-Gate, Corrections Only)
 
-After the user approves any gated stage:
-1. Review `<record>/<phase>/<stage>/memory.md` for durable lessons (new team conventions, architectural constraints, recurring pitfalls).
-2. Always ask one concise question via `question-rendering.md` — **"Anything to add for next time?"** — with **`Nothing to add — keep in stage diary only (Recommended)`** as the 1-click default, plus options to save any surfaced candidate(s) to `project.md` or `team.md`.
-3. Before persisting any rule to `project.md` or `team.md`, compare it against `aidlc/spaces/<space>/memory/org.md` and flag any conflict explicitly.
-4. Append `LEARNING_CHECKED` (if skipped) or `LEARNING_PERSISTED` (if written) to `<record>/audit.md`.
+Applies only when **Learnings: on** (see `stage-protocol-learnings.md`). The step sits between the completion message and the approval gate and asks something only when the person **corrected you in this stage** in a way that would apply next time, or asked you to keep something (kept without a question). There is no standing question about the stage diary. Compare any rule with `org.md` before persisting it to `project.md` or `team.md`, and append `LEARNING_PERSISTED` or `LEARNING_CHECKED` to the audit trail.
 
 ---
 

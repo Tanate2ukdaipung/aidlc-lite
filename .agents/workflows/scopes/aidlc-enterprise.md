@@ -4,6 +4,12 @@ depth: Comprehensive
 keywords: []
 description: Regulated enterprise feature, full audit trail
 skeleton: on
+guard_policy: strict
+sensors: on
+learnings: on
+summary_confirmation: on
+plan_approval: on
+collaborators: on
 ---
 
 # enterprise scope
@@ -29,3 +35,12 @@ performance-validation) on the back end.
 EXECUTE. It is the reference column for the EXECUTE/SKIP grid — every other
 scope is a subset of this one. There are no keyword triggers; the scope is
 chosen deliberately, not inferred from a description.
+
+## Ceremony defaults
+
+Guard Policy defaults to `strict`: the Code Generation plan-approval guard blocks writes until a plan is approved, changed inputs reopen approval, and every approval is recorded in the audit trail.
+
+- Sensors: `on` · Learnings: `on` · Summary confirmation: `on` · Plan approval: `on` · Collaborators: `on`
+
+Override per intent with `/aidlc --sensors on|off`, `--learnings on|off`, `--summary-confirmation on|off`, `--plan-approval on|off` and `--collaborators on|off`. See `.agents/rules/aidlc-core.md` for what each switch does.
+

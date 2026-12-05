@@ -162,11 +162,14 @@ def claim(
             "Coordinate with them or pass `--force` to take over."
         )
 
-    branch = f"aidlc/{unit_name}"
+    # Scope the branch and worktree by intent so two intents with a Unit of the same
+    # name never share (or fight over) one branch.
+    intent_slug = record_dir.name
+    branch = f"aidlc/{intent_slug}/{unit_name}"
     wt_rel: Optional[str] = None
 
     if worktree:
-        target = worktree_dir.resolve() if worktree_dir else (root.resolve().parent / f"{root.resolve().name}-{unit_name}")
+        target = worktree_dir.resolve() if worktree_dir else (root.resolve().parent / f"{root.resolve().name}-{intent_slug}-{unit_name}")
         if not target.exists():
             # Create new branch from base; fallback if branch already exists
             rc, out = _run_git(["worktree", "add", "-b", branch, str(target), base], root)

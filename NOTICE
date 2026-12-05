@@ -3,7 +3,7 @@ Copyright 2026 Tanate2ukdaipung and AI-DLC Lite contributors
 
 Upstream Attribution:
 This project is an independent, community-maintained pure-Markdown and Python 3
-stdlib adaptation of the methodology published in `awslabs/aidlc-workflows` (v2.7.0),
+stdlib adaptation of the methodology published in `awslabs/aidlc-workflows` (v2.11.5),
 which is licensed under the MIT No Attribution (MIT-0) license:
 https://github.com/awslabs/aidlc-workflows
 

@@ -246,6 +246,87 @@ class TestAidlcLiteHooks(unittest.TestCase):
         self.assertEqual(code_pass, 0)
         self.assertEqual(out_pass, {})
 
+    def test_plan_approval_off_in_state_skips_guard(self) -> None:
+        src_file = self.tmp / "src" / "app.py"
+        state = self.record / "aidlc-state.md"
+        state.write_text(
+            state.read_text(encoding="utf-8").replace(
+                "- **Depth**: Minimal", "- **Depth**: Minimal\n- **Plan Approval**: off"
+            ),
+            encoding="utf-8",
+        )
+        code, out, _ = invoke_hook(
+            "claude",
+            "pre-tool",
+            {"cwd": str(self.tmp), "tool_name": "Write", "tool_input": {"file_path": str(src_file)}},
+            env_extra={"AIDLC_HOOK_MODE": "strict"},
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(out, {})
+
+    def _approved_plan_dir(self) -> Path:
+        plan_dir = self.record / "construction" / "code-generation"
+        plan_dir.mkdir(parents=True)
+        (plan_dir / "code-generation-plan.md").write_text("# Plan\n- Build app\n", encoding="utf-8")
+        (plan_dir / "code-generation-questions.md").write_text(
+            "## Plan Approval\n[Answer]: Approve Plan\n", encoding="utf-8"
+        )
+        return plan_dir
+
+    def _write_src(self, env_mode: str = "strict") -> int:
+        src_file = self.tmp / "src" / "app.py"
+        code, _, _ = invoke_hook(
+            "claude",
+            "pre-tool",
+            {"cwd": str(self.tmp), "tool_name": "Write", "tool_input": {"file_path": str(src_file)}},
+            env_extra={"AIDLC_HOOK_MODE": env_mode},
+        )
+        return code
+
+    def test_plan_changed_after_stamp_reopens_approval(self) -> None:
+        plan_dir = self._approved_plan_dir()
+        cli = REPO_ROOT / ".agents" / "hooks" / "aidlc_cli.py"
+        stamp = subprocess.run(
+            [sys.executable, str(cli), "--root", str(self.tmp), "plan", "stamp"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(stamp.returncode, 0, stamp.stderr)
+        self.assertEqual(self._write_src(), 0)
+
+        (plan_dir / "code-generation-plan.md").write_text("# Plan\n- Build a different app\n", encoding="utf-8")
+        self.assertEqual(self._write_src(), 2)
+        status = subprocess.run(
+            [sys.executable, str(cli), "--root", str(self.tmp), "plan", "status"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(status.returncode, 1)
+        self.assertIn("changed", status.stdout)
+
+        subprocess.run(
+            [sys.executable, str(cli), "--root", str(self.tmp), "plan", "stamp"],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(self._write_src(), 0)
+
+    def test_unstamped_legacy_approval_stays_approved(self) -> None:
+        plan_dir = self._approved_plan_dir()
+        (plan_dir / "code-generation-plan.md").write_text("# Plan\n- edited\n", encoding="utf-8")
+        self.assertEqual(self._write_src(), 0)
+
+    def test_archived_intent_is_not_resumed(self) -> None:
+        payload = {"cwd": str(self.tmp)}
+        _, out, _ = invoke_hook("claude", "session-start", payload)
+        self.assertIn("demo-20261129", json.dumps(out))
+        state = self.record / "aidlc-state.md"
+        state.write_text(
+            state.read_text(encoding="utf-8").replace(
+                "- **Scope**: express", "- **Scope**: express\n- **Archived**: true"
+            ),
+            encoding="utf-8",
+        )
+        _, out2, _ = invoke_hook("claude", "session-start", payload)
+        self.assertNotIn("demo-20261129", json.dumps(out2))
+
     def test_safety_guard_and_override(self) -> None:
         # Strict blocks destructive command
         code, out, _ = invoke_hook(

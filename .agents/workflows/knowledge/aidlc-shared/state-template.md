@@ -21,12 +21,20 @@ Authoritative reference:
 - **Worktree Path**: [empty when not in a worktree]
 - **Bolt Refs**: [empty list or comma-separated bolt slugs]
 - **Practices Affirmed Timestamp**: [ISO 8601 timestamp on affirmation]
+- **Archived**: [omit, or `true` once `/aidlc intent archive` retires the intent]
 
 ## Scope Configuration
 - **Stages to Execute**: [comma-separated stage numbers included in scope]
 - **Stages to Skip**: [comma-separated stage numbers with reasons, or none]
 - **Depth**: [Minimal/Standard/Comprehensive]
 - **Test Strategy**: [Minimal/Standard/Comprehensive]
+- **Construction Verification Command**: [empty until the person approves one at the first Unit or skeleton checkpoint]
+- **Guard Policy**: [off/relaxed/strict — from the scope's `guard_policy`]
+- **Sensors**: [on/off — from the scope's `sensors`]
+- **Learnings**: [on/off — from the scope's `learnings`]
+- **Summary Confirmation**: [on/off — from the scope's `summary_confirmation`]
+- **Plan Approval**: [on/off — from the scope's `plan_approval`]
+- **Collaborators**: [on/off — from the scope's `collaborators`]
 
 ## Workspace State
 - **Project Root**: [project-relative path, normally `.`; re-derived at runtime, never trusted as an absolute path]

@@ -9,6 +9,13 @@ keywords:
 description: CVE response
 skeleton: off
 runner: true
+existing_code: true
+guard_policy: off
+sensors: on
+learnings: on
+summary_confirmation: on
+plan_approval: on
+collaborators: off
 ---
 
 # security-patch scope
@@ -19,6 +26,15 @@ patch must do (requirements-analysis), capture the security constraint
 (nfr-requirements), fix and test (code-generation, build-and-test), then
 ship through the deployment stages so the patch actually reaches
 production.
+
+## Ceremony defaults
+
+Guard Policy defaults to `off`: inputs that change after an approval are recorded and announced in one line instead of reopening it. Human approval gates and the audit trail stay in force. A team memory holding `Mode: strict` still wins.
+
+- Sensors: `on` · Learnings: `on` · Summary confirmation: `on` · Plan approval: `on` · Collaborators: `off`
+- Collaborators are `off`: each stage runs with its lead agent only. `/aidlc --collaborators on` brings the support agents in.
+
+Override per intent with `/aidlc --sensors on|off`, `--learnings on|off`, `--summary-confirmation on|off`, `--plan-approval on|off` and `--collaborators on|off`. See `.agents/rules/aidlc-core.md` for what each switch does.
 
 ## Why these stages, why skip those
 

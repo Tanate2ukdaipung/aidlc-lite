@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI-DLC Lite v0.4.1 — Unified Zero-Bun Team-Scale Utility CLI (Python 3 stdlib).
+AI-DLC Lite v0.5.0 — Unified Zero-Bun Team-Scale Utility CLI (Python 3 stdlib).
 
 Subcommands:
   audit       replay | count                     (#1 Per-clone audit shards)
@@ -30,6 +30,7 @@ from lib import (  # noqa: E402
     audit_store,
     code_checks,
     documentkb,
+    plan_fingerprint,
     unit_board,
     usage_ledger,
     workspace_sync,
@@ -155,6 +156,19 @@ def cmd_workspace(root: Path, args: argparse.Namespace) -> int:
                 print(f"  - {a['repo']}: [{a['status']}] {a['detail']}")
             print(f"Managed .gitignore: {res.get('gitignore')}")
             print(f"Code workspace    : {res.get('code_workspace')}")
+        return 0 if res.get("ok") else 1
+
+    if args.ws_verb == "add-repo":
+        res = workspace_sync.add_repo(root, args.name, url=args.url, branch=args.branch, reason=args.reason)
+        if args.json:
+            _print_json(res)
+        elif res.get("error"):
+            print(f"Error: {res['error']}", file=sys.stderr)
+        else:
+            for a in res.get("actions", []):
+                print(f"  - {a['repo']}: [{a['status']}] {a['detail']}")
+            verb = "Added" if res["added"] else "Already listed:"
+            print(f"{verb} {res['repo']}. Way back: {res['undo']}")
         return 0 if res.get("ok") else 1
 
     # doctor
@@ -309,6 +323,33 @@ def cmd_units(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+def _plan_dirs(rec: Path, unit: Optional[str]) -> List[Path]:
+    base = rec / "construction"
+    if unit:
+        base = base / unit
+    return sorted(p.parent for p in base.rglob(plan_fingerprint.PLAN_FILE))
+
+
+def cmd_plan(root: Path, args: argparse.Namespace) -> int:
+    rec = _require_record(root, args)
+    dirs = _plan_dirs(rec, args.unit)
+    if not dirs:
+        print("No code-generation-plan.md found.")
+        return 1
+    worst = 0
+    for d in dirs:
+        rel = d.relative_to(rec).as_posix()
+        if args.plan_verb == "stamp":
+            print(f"{rel}: stamped {plan_fingerprint.stamp(d)[:12]}")
+        elif args.plan_verb == "status":
+            state = plan_fingerprint.status(d)
+            print(f"{rel}: {state}")
+            worst = 1 if state == "changed" else worst
+        else:
+            print(f"{rel}: {plan_fingerprint.compute(d)}")
+    return worst
+
+
 def cmd_usage(root: Path, args: argparse.Namespace) -> int:
     _, _, rec = resolve_space_and_record(root, args.space, args.intent)
     summary = usage_ledger.summarize_usage(root, record_dir=rec)
@@ -332,7 +373,7 @@ def cmd_statusline(root: Path, _args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="aidlc_cli.py",
-        description="AI-DLC Lite v0.4.1 — Unified Zero-Bun Team-Scale Utility CLI",
+        description="AI-DLC Lite v0.5.0 — Unified Zero-Bun Team-Scale Utility CLI",
     )
     parser.add_argument("--root", help="Workspace root override (auto-detected by default)")
     parser.add_argument("--space", help="Space override (defaults to aidlc/active-space or `default`)")
@@ -359,6 +400,12 @@ def build_parser() -> argparse.ArgumentParser:
     sub_ws = p_ws.add_subparsers(dest="ws_verb", required=True)
     p_ws_sync = sub_ws.add_parser("sync", help="Clone missing sibling repos, sync .gitignore, write .code-workspace")
     p_ws_sync.add_argument("--json", action="store_true")
+    p_ws_add = sub_ws.add_parser("add-repo", help="Add one sibling repo to aidlc/repos.json, clone it, and sync")
+    p_ws_add.add_argument("name", help="Repo folder name beside the project")
+    p_ws_add.add_argument("--url", default="", help="Clone address given by the person (never from search results)")
+    p_ws_add.add_argument("--branch", default="")
+    p_ws_add.add_argument("--reason", default="", help="Why this work changes the repo")
+    p_ws_add.add_argument("--json", action="store_true")
     p_ws_doc = sub_ws.add_parser("doctor", help="Check multi-repo checkout health, .gitignore, and CodeKB status")
     p_ws_doc.add_argument("--json", action="store_true")
 
@@ -390,6 +437,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_dm.add_argument("--json", action="store_true")
 
     # units
+    p_plan = sub.add_parser("plan", help="Code plan fingerprint: stamp at approval, detect changes after")
+    sub_plan = p_plan.add_subparsers(dest="plan_verb", required=True)
+    for verb, text in (("stamp", "Record the approved plan's fingerprint"),
+                       ("status", "Report ok / changed / unstamped (exit 1 when changed)"),
+                       ("show", "Print the current fingerprint")):
+        pv = sub_plan.add_parser(verb, help=text)
+        pv.add_argument("--unit", default=None, help="Limit to one Unit directory")
+
     p_units = sub.add_parser("units", help="Multi-team Construction unit claims, board & worktrees")
     sub_units = p_units.add_subparsers(dest="units_verb", required=True)
     sub_units.add_parser("board", help="Render derived Unit x Stage Markdown progress table")
@@ -432,6 +487,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "workspace": cmd_workspace,
         "docs": cmd_docs,
         "units": cmd_units,
+        "plan": cmd_plan,
         "usage": cmd_usage,
         "statusline": cmd_statusline,
     }

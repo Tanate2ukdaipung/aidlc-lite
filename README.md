@@ -1,13 +1,14 @@
-# AI-DLC Lite (v2.7.0 Methodology — Pure Markdown)
+# AI-DLC Lite (v2.11.5 Methodology — Pure Markdown)
 
-**AI-DLC Lite** is an independent, zero-dependency, pure-Markdown community adaptation of the methodology from [`awslabs/aidlc-workflows` v2.7.0](https://github.com/awslabs/aidlc-workflows) (MIT-0).
+**AI-DLC Lite** is an independent, zero-dependency, pure-Markdown community adaptation of the methodology from [`awslabs/aidlc-workflows` v2.11.5](https://github.com/awslabs/aidlc-workflows) (MIT-0).
 
-It preserves the **complete AI-DLC v2.7.0 methodology** — all 11 scopes, 4 lifecycle phases (+ initialization), 33 stages, 14 specialist & reviewer personas, layered `org → team → project → phase` policy memory, 59 reference knowledge guides, and 6 quality checklists — while stripping out every runtime dependency and strict hook mechanism.
+It carries the **AI-DLC v2.11.5 workflow methodology** — all 11 scopes, 4 lifecycle phases (+ initialization), 33 stages, 14 specialist & reviewer personas, layered `org → team → project → phase` policy memory, 61 reference knowledge guides, and 6 quality checklists — while stripping out every runtime dependency and strict hook mechanism. Engine-only upstream features are intentionally not ported: the compiled stage graph and receipts, native `aidlc` binary and installer, plugin system, swarm/wave dispatch, and reviewer-scope enforcement. Methodology ported from upstream since v2.7.0 is listed in [CHANGELOG.md](CHANGELOG.md).
 
-## What Was Removed vs. Full AI-DLC v2.7.0
+## What Was Removed vs. Full AI-DLC v2.11.5
 
-| Removed from v2.7.0 | Replaced in AI-DLC Lite |
+| Removed from v2.11.5 | Replaced in AI-DLC Lite |
 |---|---|
+| Compiled stage graph, receipts, native binary, plugins, swarm/wave dispatch | **Markdown protocols** + `scope-matrix.md`; agents follow the rules, the optional Python hooks only warn or block in `strict` mode |
 | `bun` installation & `~/.zshenv` edits | **Not required** — zero external runtime |
 | 69 TypeScript CLI tools (`.kiro/tools/*.ts`) | **Pure-Markdown orchestration** in `.agents/skills/aidlc/SKILL.md` + static `.agents/workflows/scope-matrix.md` |
 | 42 strict hook files (`.kiro/hooks/*.json`, `*.kiro.hook`, `*.ts`) | **Advisory pre-gate checklists** under `.agents/workflows/sensors/` + explicit human approval gates |
@@ -57,7 +58,7 @@ aidlc-lite/
 │   │   ├── aidlc-outcomes-pack/     # Executive OUTCOMES.md generator
 │   │   ├── aidlc-{express,feature,bugfix,mvp,security-patch}/
 │   │   └── aidlc-<stage>/           # 30 isolated single-stage runners
-│   └── workflows/                   # Full v2.7.0 pure-Markdown methodology
+│   └── workflows/                   # Full v2.11.5 pure-Markdown methodology
 │       ├── conductor.md             # Execution quality craft
 │       ├── scope-matrix.md          # Authoritative 11-scope × 33-stage table
 │       ├── scopes/                  # 11 scope definitions
@@ -80,19 +81,19 @@ aidlc-lite/
 Open your target project repo in **Antigravity, Claude Code, Codex, Cursor, Copilot, Kiro, or OpenCode** and paste:
 
 ```markdown
-Install AI-DLC Lite v0.4.1 from https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.4.1 into this repo:
-1. Download `aidlc-lite-v0.4.1.tar.gz` and `SHA256SUMS.txt` into `/tmp/aidlc-lite-install`.
+Install AI-DLC Lite v0.5.0 from https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.5.0 into this repo:
+1. Download `aidlc-lite-v0.5.0.tar.gz` and `SHA256SUMS.txt` into `/tmp/aidlc-lite-install`.
 2. Verify the SHA-256 checksum against `SHA256SUMS.txt` (`shasum -a 256 -c` / `sha256sum -c`).
 3. Extract and run:
-   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.4.1/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.4.1.tar.gz --harness <antigravity|claude|codex|cursor|copilot|kiro-ide|kiro-cli|opencode> --mode advisory --verify`
+   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.5.0/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.5.0.tar.gz --harness <antigravity|claude|codex|cursor|copilot|kiro-ide|kiro-cli|opencode> --mode advisory --verify`
 4. Delete `/tmp/aidlc-lite-install` and show `git status --short` (do not commit yet).
 ```
 
 ### Option B — Install From GitHub Release in Your Terminal
 
 ```bash
-# 1. Download & verify the v0.4.1 release bundle, then install into the current repo:
-VERSION="v0.4.1" && TMP_DIR="$(mktemp -d)"
+# 1. Download & verify the v0.5.0 release bundle, then install into the current repo:
+VERSION="v0.5.0" && TMP_DIR="$(mktemp -d)"
 curl -fsSL "https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/${VERSION}/aidlc-lite-${VERSION}.tar.gz" -o "${TMP_DIR}/aidlc-lite-${VERSION}.tar.gz"
 curl -fsSL "https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/${VERSION}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt"
 (cd "${TMP_DIR}" && grep "aidlc-lite-${VERSION}.tar.gz" SHA256SUMS.txt | shasum -a 256 -c -)
@@ -100,8 +101,8 @@ tar -xzf "${TMP_DIR}/aidlc-lite-${VERSION}.tar.gz" -C "${TMP_DIR}"
 python3 "${TMP_DIR}/aidlc-lite-${VERSION}/install.py" . --harness antigravity --mode advisory --verify
 rm -rf "${TMP_DIR}"
 
-# 2. Or quick pinned one-liner from the v0.4.1 release tag:
-AIDLC_REF="v0.4.1" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.4.1/install.sh \
+# 2. Or quick pinned one-liner from the v0.5.0 release tag:
+AIDLC_REF="v0.5.0" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.5.0/install.sh \
   | bash -s -- /path/to/your-repo --verify
 
 # 3. Preview without writing (`--dry-run`) or cleanly uninstall (`--uninstall`, preserves `aidlc/`):
@@ -112,7 +113,7 @@ python3 install.py /path/to/your-repo --uninstall
 ### Build a Local Release Bundle (`dist/`)
 
 ```bash
-# Generates deterministic dist/aidlc-lite-v0.4.1.{tar.gz,zip}, SHA256SUMS.txt, and manifest.json
+# Generates deterministic dist/aidlc-lite-v0.5.0.{tar.gz,zip}, SHA256SUMS.txt, and manifest.json
 # and verifies greenfield + brownfield archive installs automatically:
 python3 scripts/build_release.py --verify
 ```
@@ -128,7 +129,7 @@ python3 scripts/build_release.py --verify
    - `/aidlc --status` / `/aidlc --resume` — Check progress or resume across sessions.
    - `/aidlc-<stage>` — Run any individual stage in isolation (e.g., `/aidlc-requirements-analysis`, `/aidlc-domain-design`).
 
-## Optional Universal Hooks & Team-Scale CLI (`v0.4.1` — Python 3 Stdlib, Zero Bun)
+## Optional Universal Hooks & Team-Scale CLI (`v0.5.0` — Python 3 Stdlib, Zero Bun)
 
 AI-DLC Lite works 100% as pure Markdown (`v0.1.0`), and ships **10 lightweight, advisory-by-default hooks** plus a **unified zero-Bun CLI** written purely in **Python 3 stdlib** (`.agents/hooks/aidlc_hook.py`, `.agents/hooks/aidlc_cli.py`, `.agents/hooks/lib/` — zero Bun, zero `npm`/`pip` packages, zero `~/.kiro/settings/permissions.yaml` edits).
 
@@ -151,9 +152,11 @@ AI-DLC Lite works 100% as pure Markdown (`v0.1.0`), and ships **10 lightweight, 
 |---|---|
 | `aidlc_cli.py audit replay [--limit N]` / `audit count` | Chronological merged reader across legacy `audit.md` + all per-clone `audit/*.md` shards |
 | `aidlc_cli.py checks [--file PATH]` | Auto-detected project-wide linters & type-checkers (`py_compile`, `ruff`, `mypy`, `pyright`, `biome`, `eslint`, `tsc`, `go vet`, `cargo check`) |
+| `aidlc_cli.py workspace add-repo <name> [--url] [--reason]` | Add one sibling repo to `aidlc/repos.json`, clone it with your own git, and sync `.gitignore` / `.code-workspace` (an address must come from you) |
+| `aidlc_cli.py plan stamp\|status\|show [--unit U]` | Fingerprint the approved code plan; a plan changed after approval needs approval again (`status` exits 1 on `changed`) |
 | `aidlc_cli.py workspace sync` / `workspace doctor` | Multi-repo `aidlc/repos.json` clone sync, managed `.gitignore` `/<repo>/` entries, `.code-workspace`, and per-repo CodeKB health |
 | `aidlc_cli.py docs onboard\|sync\|list\|show\|associate\|dissociate\|summarize` | Zero-dep DocumentKB (UTF-8 + pure-stdlib `.docx` + optional `pdftotext` for `.pdf`), strict `UNTRUSTED DATA` boundary, SHA-256 summary guard |
-| `aidlc_cli.py units board\|claim\|release\|merge` | Multi-team Construction unit claims (`units-claims.json`), derived `Unit × Stage` board, and scoped `git worktree` helper |
+| `aidlc_cli.py units board\|claim\|release\|merge` | Multi-team Construction unit claims (`units-claims.json`), derived `Unit × Stage` board, and scoped `git worktree` helper (branches are `aidlc/<intent>/<unit>`) |
 | `aidlc_cli.py usage [--json]` | Merged audit activity + optional token/cost rollup (using editable `.agents/hooks/model-rates.json`) |
 | `aidlc_cli.py statusline` | Compact 1-line terminal bar (`[AI-DLC] <intent> \| <scope> \| <stage> (<done>/<total>) \| <mode>`) |
 
@@ -205,9 +208,9 @@ python3 -m unittest discover -s .agents/hooks/tests -v
 | `express` | Minimal | 10 | Small, clear features with lightweight design & tests |
 | `refactor` | Standard | 10 | Behavior-preserving code restructuring |
 | `security-patch` | Standard | 10 | Targeted vulnerability remediation |
-| `infra` | Standard | 13 | Infrastructure & IaC changes |
+| `infra` | Standard | 15 | Infrastructure & IaC changes |
 | `mvp` | Standard | 23 | Lean end-to-end product launch |
-| `classic` | Standard | 26 | Inception → Construction → Operation (skips Ideation) |
+| `classic` | Standard | 18 | Inception → Construction through Build and Test (skips Ideation, CI Pipeline, Operation) |
 | `workshop` | Standard | 26 | Guided workshop / hands-on build |
 | `feature` | Standard | 33 | Full-lifecycle feature delivery (default fallback) |
 | `enterprise` | Comprehensive | 33 | Full governance, threat modeling, ADRs, and compliance |
@@ -215,5 +218,5 @@ python3 -m unittest discover -s .agents/hooks/tests -v
 ## License, Attribution & Disclaimer
 
 - **License**: Released under the **[MIT No Attribution (MIT-0)](LICENSE)** license — matching upstream `awslabs/aidlc-workflows`. Provided **"AS IS"**, without warranty of any kind, express or implied, and with no liability for any damages arising from use of the software.
-- **Upstream Attribution**: Adapted from [`awslabs/aidlc-workflows`](https://github.com/awslabs/aidlc-workflows) (`v2.7.0`, licensed under MIT-0). See [NOTICE](NOTICE).
+- **Upstream Attribution**: Adapted from [`awslabs/aidlc-workflows`](https://github.com/awslabs/aidlc-workflows) (`v2.11.5`, licensed under MIT-0). See [NOTICE](NOTICE).
 - **Trademark & Non-Affiliation Disclaimer**: **AI-DLC Lite** is an independent community project and is **not affiliated with, sponsored by, or endorsed by** Amazon Web Services, Inc. (AWS), Amazon.com, Inc., Anthropic, Google, OpenAI, Cursor, GitHub, Microsoft, or any other referenced vendor. All product names and trademarks belong to their respective owners and are used strictly for descriptive compatibility purposes.

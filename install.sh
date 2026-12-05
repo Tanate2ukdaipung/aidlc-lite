@@ -7,7 +7,7 @@
 # Remote usage:
 #   curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/main/install.sh \
 #     | bash -s -- /path/to/target-repo --verify
-#   (Override repo/ref with AIDLC_REPO="owner/repo" AIDLC_REF="v0.4.1")
+#   (Override repo/ref with AIDLC_REPO="owner/repo" AIDLC_REF="v0.5.0")
 set -euo pipefail
 
 if ! command -v python3 >/dev/null 2>&1; then

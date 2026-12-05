@@ -48,7 +48,7 @@ Before planning or generating code, resolve the active Testing Posture from `aid
 5. **MANDATORY PLAN APPROVAL STOP**: Record the Plan Approval section in `code-generation-questions.md`, present `code-generation-plan.md` and `unit-test-instructions.md` to the user with structured options (`Approve Plan`, `Request Changes`, `Other`) via `question-rendering.md`, and **END THE TURN**. Do **not** create or modify application source code before the user approves the plan.
 
 ### Part 2 — Generation & Verification (After Explicit Plan Approval)
-1. Record `[Answer]: Approve Plan` in `code-generation-questions.md` and append `GATE_APPROVED` (noting `Plan Approval`) to `audit.md`.
+1. Record `[Answer]: Approve Plan` in `code-generation-questions.md`, run `python3 .agents/hooks/aidlc_cli.py plan stamp` to fingerprint the approved plan and test instructions, and append `GATE_APPROVED` (noting `Plan Approval`) to `audit.md`. If `plan status` reports `changed` before or during generation, stop, reset `[Answer]:`, and ask for approval again.
 2. Execute the approved plan step by step following the active Testing Posture and project code style (`org.md`/`team.md`) — delegating to `aidlc-developer-agent` via native subagent when the harness supports subagents.
 3. Run the project's formatter, linter (`sensors/aidlc-linter.md`), type-checker (`sensors/aidlc-type-check.md`), and unit tests — or run `python3 .agents/hooks/aidlc_cli.py checks` to execute all auto-detected linters and type-checkers across the workspace before opening the gate.
 4. Write `<record>/construction/[<unit>/]code-generation/code-summary.md` documenting files changed, requirements/units traced, test results, and any deviations logged in `memory.md`.
@@ -83,12 +83,14 @@ AI-DLC Lite uses standard Git commands directly (no Bun worktree wrapper require
   - `python3 .agents/hooks/aidlc_cli.py units claim <unit> --owner <name> [--worktree] [--base main]` — claim an unclaimed unit (refuses conflicts unless `--force`) and optionally create a git worktree stamped with gitignored `aidlc/.aidlc-unit-scope.json` (which enables the `unit-scope` hook guard).
   - `python3 .agents/hooks/aidlc_cli.py units release <unit>` — release a claim.
   - `python3 .agents/hooks/aidlc_cli.py units merge <unit> [--strategy squash|merge] [--target main]` — verify clean worktree & merge after gate approval.
-- For parallel or isolated Bolt work, you may optionally use `git checkout -b bolt/<bolt-slug>` or `git worktree add ../<repo>-<bolt-slug> -b bolt/<bolt-slug> main`, and after approval merge via `git merge --squash bolt/<bolt-slug>`.
+- Unit branches and worktrees are scoped by intent: `aidlc_cli.py units claim` creates `aidlc/<intent-slug>/<unit>` and a worktree named `<repo>-<intent-slug>-<unit>`, so two intents with a same-named Unit never share a branch. For manual parallel Bolt work use the same shape (`git checkout -b aidlc/<intent-slug>/<bolt-slug>` or `git worktree add ../<repo>-<intent-slug>-<bolt-slug> -b aidlc/<intent-slug>/<bolt-slug> main`) and merge after approval via `git merge --squash`.
 - Never force-push or push to a remote unless the user explicitly asks.
 
 ---
 
 ## 5. Build and Test Failure Handling (Halt-and-Ask)
+
+When the diagnosis puts the root cause in the generated code or an approach chosen at code generation, offer **Retry with fix** (a bounded loop-back to Code Generation) as described in `stage-protocol-loopback.md`.
 
 If a build, linter, type-check, or test suite fails after reasonable local fixes (e.g., 2 repair attempts) or encounters an environmental blocker:
 - Do not silently skip tests or weaken assertions.
@@ -97,3 +99,25 @@ If a build, linter, type-check, or test suite fails after reasonable local fixes
   2. **Skip** — Defer this check/Bolt and record the deviation
   3. **Abort** — Pause the workflow here so the user can intervene
   4. **Other** — Custom instruction
+
+---
+
+## 6. Keeping Finished Work
+
+- **Finished Units stay finished** across a scope change, a switch between one-Unit-at-a-time and stage-by-stage, checkpoints turned on or off, a jump, or a redo of one Unit's step. An approved Unit stays approved on a fresh clone, and an interrupted build picks up where it stopped.
+- **A jump back redoes only what the person named.** A forward jump moves only the Unit in flight on; name, per Unit, the steps it skips and the way back. Build and Test says once which Units have no code.
+- **Redo or Request Changes for one Unit** reopens that step for that Unit only, with its revised plan back for the person's approval (unless Plan Approval is `off`). Other Units keep their work.
+- **Walking skeleton on**: the Units after the skeleton go through their design stages instead of straight to Code Generation. Going back to another Unit while the skeleton waits asks that Unit's own code plan.
+- **Per-Unit notes** live in the Unit's own folder (`construction/<unit>/<stage>/memory.md`), so a team Unit's notes land with it.
+
+## 7. The Person's Files and Commands
+
+- **Your files stay yours.** In a project folder that already holds the person's README, LICENSE, docs or config, Code Generation changes a file the person had before the work only when they ask or the work cannot be built without it. The code plan names each such file and why.
+- **Record each Unit's test command so it runs as written from the project root**, with any folder it needs inside the command (`unit-test-instructions.md`). The Unit's review, the checkpoint and Build and Test then run the same command instead of each working one out again.
+- **A project-wide coverage floor** is judged on the full test run, not on one Unit's tests. A browser check stays `Unverified` until it ran in a real browser, and the result says the gap.
+- **System packages**: when you want to install one nobody asked for (such as `sudo apt-get install -y python3-pytest`), at any stage and under every Guard Policy, tell the person the command and what it is for and wait for a yes.
+
+## 8. Building Units Side by Side
+
+Units with no dependency edge between them may be built at the same time, each in its own worktree with none of the others' work in it. A Unit depends on every Unit whose code its own code or tests need to build or pass, so each Unit's code and tests must pass with its own code, the Units it depends on, and the project as it was. Use `aidlc_cli.py units claim --worktree` per Unit; a build cut off part way picks up where it stopped, a Unit with nothing to change adds no empty commit, and the person confirms at the batch checkpoint (`stage-protocol-checkpoint.md`).
+

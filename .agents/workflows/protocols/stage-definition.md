@@ -1,4 +1,4 @@
-# Stage Definition Schema — AI-DLC Lite (v2.7.0)
+# Stage Definition Schema — AI-DLC Lite (v2.11.5)
 
 Every stage workflow file lives at `.agents/workflows/stages/<phase>/<slug>.md` and follows a consistent YAML frontmatter + Markdown body contract.
 
