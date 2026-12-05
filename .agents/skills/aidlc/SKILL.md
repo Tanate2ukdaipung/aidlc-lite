@@ -45,6 +45,7 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 | `--new-intent [description]` | Create a fresh intent directory under `aidlc/spaces/<space>/intents/<slug>-<shortid>/` and point `active-intent` to it. |
 | `compose "<task>"` | Load `.agents/skills/aidlc-compose/SKILL.md` to propose a custom stage plan and stop at an approve/edit/reject gate. |
 | `intent [list [--all]\|<slug>]` | List intents under `aidlc/spaces/<space>/intents/` (archived ones only with `--all`) or switch `active-intent` to the named intent. |
+| `intent add-repo <name> [--url <address>]` | Add a repo the change will modify to this work: follow `.agents/workflows/knowledge/aidlc-shared/adding-a-repo.md` and run `python3 .agents/hooks/aidlc_cli.py workspace add-repo <name> --reason '<why>'`. Pass `--url` only when the person gave the address. Log `REPO_ADDED` and name the way back in one line. |
 | `intent archive <slug>` / `intent unarchive <slug>` | Retire or restore an unfinished intent without deleting its record or audit trail: set `- **Archived**: true` (or remove it) in `aidlc-state.md`, append `WORKFLOW_ARCHIVED` / `WORKFLOW_UNARCHIVED` to the audit trail, and if it was the active intent clear `active-intent`. Archived intents are not offered for resume. |
 | `space [list\|<name>]` | List spaces under `aidlc/spaces/` or switch `aidlc/active-space`. |
 | `knowledge <verb>` | Load `.agents/skills/aidlc-knowledge/SKILL.md` to manage team/document knowledge. |

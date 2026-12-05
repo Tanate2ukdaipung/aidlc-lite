@@ -82,6 +82,19 @@ to determine project type (`greenfield`/`brownfield`), languages, frameworks, an
 build system. Reference `.agents/workflows/scopes/` and `.agents/workflows/scope-matrix.md`
 for the authoritative stock scopes and stage list.
 
+- When the person named the project type (`--project-type`, or "it's existing
+  code"), that type replaces the scan's result for every later step.
+- Reverse Engineering is decided by project type, not by CSU: it runs on
+  existing code and never on a new project. CodeKB coverage may justify
+  proposing SKIP only with the disclosure the Economy Discipline fold requires.
+- Stage changes the person typed with their request (`--skip <stage>`,
+  `--add <stage>`) are theirs, not flips you fold: keep them in every grid you
+  propose and never adopt a stock grid that undoes them (a near-stock grid with
+  them is custom on that scope) until the person changes them at the gate.
+- A request to turn sensors, learnings, summary confirmation, plan approval or
+  collaborators on or off is not a stage flip. Route it to the matching
+  `/aidlc --<setting> on|off` flag from `aidlc-core.md` §9.
+
 ### Step 2: Estimate the Autonomy Risk Score (ARS)
 
 **Before looking at ANY stock scope**, estimate the five ARS components.
@@ -621,9 +634,19 @@ one SHORT line per stage (≤15 words), not a paragraph.
   "grid": { "<stage-slug>": "EXECUTE | SKIP", "...": "..." },
   "changes": { "skip": ["<slug>"], "add": ["<slug>"] },
   "rationale": [{"stage": "<slug>", "reason": "<1 sentence with ARS ref>"}, "..."],
+  "guardPolicy": "strict | relaxed | off",
+  "guardPolicyRationale": "<1-2 plain sentences: what happens when an input changes after approval, and why that suits this work>",
+  "scopeSettings": { "sensors": "on | off", "learnings": "on | off", "summary_confirmation": "on | off", "plan_approval": "on | off", "collaborators": "on | off", "review_cap": "adversarial | advisory | none" },
+  "scopeSettingsRationale": "<1-2 sentences: which settings are off or capped and why this work does not need them, or that they match the stock scope>",
+  "baseScope": "<custom only: the stock scope the plan runs on>",
+  "depth": "<custom only: minimal | standard | comprehensive>",
   "summary": "...from validate-grid verbatim..."
 }
 ```
+
+`guardPolicy` is required for every mode. For `mode: "matched"` start from the stock scope's default and say in the rationale that it is this kind of work's usual setting. For `mode: "custom"` start from `classic`'s settings with Guard Policy `off`. A team memory file that locks `Mode: strict` always wins and is named in the rationale; keep a stricter value the person already asked for on every re-proposal. `off` and `relaxed` never remove a gate or touch human presence.
+
+**Your final message IS the proposal**, never a status line: it holds the whole structured proposal and both gate tables.
 
 `changes` is REQUIRED only for `mode: "in-flight"` and must be the exact
 pending-stage delta from the current effective grid. It is omitted for
@@ -714,6 +737,10 @@ holds approve/edit/reject. The human sees the proposed plan in their own terms
 first, with the measurable scores and per-stage reasoning right below it, all
 before deciding. Never write before explicit human approval.
 
+Offer the options **Approve**, **Approve and save as scope**, **Edit**, **Reject**
+and **Other**. A tailored plan keeps the name the gate showed, and the person can
+also ask later ("save this plan as quick-fix") to keep it as a reusable scope.
+
 On **Edit**, apply the requested grid changes, re-run `validate-grid`, and
 rebuild both `summary` and the full stage-decision table before re-presenting.
 For in-flight, also rebuild the exact `changes.skip` / `changes.add` delta
@@ -728,9 +755,16 @@ writes no scope file and would silently discard the edit.
 
 - For `mode: "in-flight"`: update pending stage rows in `<record>/aidlc-state.md`
   and append `RECOMPOSED` to `<record>/audit.md`.
-- For a new custom scope (when no stock scope matched): add `aidlc-<name>.md`
-  under `.agents/workflows/scopes/` (frontmatter: `name`, `depth`, `keywords: []`)
-  and add its column to `.agents/workflows/scope-matrix.md`.
+- For `mode: "custom"` **Approve**: a composed plan belongs to its piece of
+  work. Record `Scope`, the base stock scope, the stage changes (`skip`/`add`),
+  depth and the settings in that intent's `<record>/aidlc-state.md`, append
+  `RECOMPOSED`, and write no scope file.
+- For `mode: "custom"` **Approve and save as scope** (or a later request to save
+  the plan): additionally add `aidlc-<name>.md` under `.agents/workflows/scopes/`
+  (frontmatter: `name`, `depth`, `keywords: []`, `base_scope`, and the six
+  ceremony settings, starting from `classic` with `guard_policy: off`) and add its
+  column to `.agents/workflows/scope-matrix.md`. Never overwrite an existing
+  scope file; pick a new name and say so.
 - Skip creating a new scope file when an existing stock scope matched.
 
 ---

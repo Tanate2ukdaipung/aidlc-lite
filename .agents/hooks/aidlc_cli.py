@@ -158,6 +158,19 @@ def cmd_workspace(root: Path, args: argparse.Namespace) -> int:
             print(f"Code workspace    : {res.get('code_workspace')}")
         return 0 if res.get("ok") else 1
 
+    if args.ws_verb == "add-repo":
+        res = workspace_sync.add_repo(root, args.name, url=args.url, branch=args.branch, reason=args.reason)
+        if args.json:
+            _print_json(res)
+        elif res.get("error"):
+            print(f"Error: {res['error']}", file=sys.stderr)
+        else:
+            for a in res.get("actions", []):
+                print(f"  - {a['repo']}: [{a['status']}] {a['detail']}")
+            verb = "Added" if res["added"] else "Already listed:"
+            print(f"{verb} {res['repo']}. Way back: {res['undo']}")
+        return 0 if res.get("ok") else 1
+
     # doctor
     report = workspace_sync.workspace_doctor(root, space=space)
     if args.json:
@@ -387,6 +400,12 @@ def build_parser() -> argparse.ArgumentParser:
     sub_ws = p_ws.add_subparsers(dest="ws_verb", required=True)
     p_ws_sync = sub_ws.add_parser("sync", help="Clone missing sibling repos, sync .gitignore, write .code-workspace")
     p_ws_sync.add_argument("--json", action="store_true")
+    p_ws_add = sub_ws.add_parser("add-repo", help="Add one sibling repo to aidlc/repos.json, clone it, and sync")
+    p_ws_add.add_argument("name", help="Repo folder name beside the project")
+    p_ws_add.add_argument("--url", default="", help="Clone address given by the person (never from search results)")
+    p_ws_add.add_argument("--branch", default="")
+    p_ws_add.add_argument("--reason", default="", help="Why this work changes the repo")
+    p_ws_add.add_argument("--json", action="store_true")
     p_ws_doc = sub_ws.add_parser("doctor", help="Check multi-repo checkout health, .gitignore, and CodeKB status")
     p_ws_doc.add_argument("--json", action="store_true")
 

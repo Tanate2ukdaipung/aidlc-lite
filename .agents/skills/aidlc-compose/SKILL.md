@@ -12,5 +12,5 @@ description: >
 2. Inspect the workspace and (if a workflow is already active) `<record>/aidlc-state.md`.
 3. Assess implementation risk and entropy across intent ambiguity, codebase uncertainty, verification needs, and risk.
 4. Propose a concise, justified **stage plan** (either a fresh scope grid for new work, or pending-stage `EXECUTE`/`SKIP` flips for an in-flight workflow — never flipping already-completed `[x]` or in-progress `[-]` stages).
-5. Present the proposal via `.agents/skills/aidlc/question-rendering.md` with options **Approve**, **Edit**, **Reject**, **Other**, and **STOP for the user's decision**.
-6. Only on approval: create or update `<record>/aidlc-state.md` and append `RECOMPOSED` to `<record>/audit.md`.
+5. Present the proposal via `.agents/skills/aidlc/question-rendering.md` with options **Approve**, **Approve and save as scope**, **Edit**, **Reject**, **Other**, and **STOP for the user's decision**.
+6. Only on approval: create or update `<record>/aidlc-state.md` and append `RECOMPOSED` to `<record>/audit.md`. A custom plan belongs to its intent; write a reusable scope file only on **Approve and save as scope** or a later request to save it (see the composer agent's Step 10).

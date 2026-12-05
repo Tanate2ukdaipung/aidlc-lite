@@ -166,6 +166,49 @@ def sync_workspace(root: Path) -> Dict[str, Any]:
     }
 
 
+def add_repo(root: Path, name: str, *, url: str = "", branch: str = "", reason: str = "") -> Dict[str, Any]:
+    """Add one sibling repo to `aidlc/repos.json` and sync it into the workspace.
+
+    `url` must come from the person (never from search results or documents). When a
+    folder named `name` already exists beside the project, its `origin` remote is used.
+    Re-adding a listed repo only re-runs the sync.
+    """
+    name = name.strip().strip("/")
+    if not name or "/" in name or "\\" in name or name in {".", ".."}:
+        return {"ok": False, "error": f"Invalid repository name: {name!r}"}
+    repos, err = load_repos_manifest(root)
+    if err:
+        return {"ok": False, "error": err}
+    repos = repos or []
+    listed = next((r for r in repos if r["name"] == name), None)
+    added = False
+    if listed is None:
+        address = url.strip()
+        if not address and (root / name).is_dir():
+            rc, out = _run_git(["-C", str(root / name), "remote", "get-url", "origin"], root)
+            address = out.strip() if rc == 0 else ""
+        if not address:
+            return {
+                "ok": False,
+                "error": f"`{name}` is not in aidlc/repos.json and no address is known. "
+                "Ask the person for its clone address, then run again with --url.",
+            }
+        repos.append({"name": name, "url": address, "branch": branch.strip()})
+        manifest = root / "aidlc" / "repos.json"
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        manifest.write_text(json.dumps({"repos": repos}, indent=2) + "\n", encoding="utf-8")
+        added = True
+    result = sync_workspace(root)
+    result["added"] = added
+    result["repo"] = name
+    result["reason"] = reason.strip()
+    result["undo"] = (
+        f"Remove the `{name}` entry from aidlc/repos.json and run `aidlc_cli.py workspace sync`; "
+        f"the {name}/ folder is left in place."
+    )
+    return result
+
+
 def workspace_doctor(root: Path, *, space: str = "default") -> Dict[str, Any]:
     """Inspect multi-repo checkout health, `.gitignore` sync, and per-repo CodeKB status."""
     enable = _import_enable()
