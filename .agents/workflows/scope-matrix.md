@@ -1,6 +1,6 @@
-# AI-DLC Lite — Authoritative Scope & Stage Matrix (v2.7.0)
+# AI-DLC Lite — Authoritative Scope & Stage Matrix (v2.11.5)
 
-This matrix replaces the compiled `stage-graph.json` and `scope-grid.json` from full AI-DLC v2.7.0. Use it to determine stage ordering, execution eligibility per scope, lead/support agents, reviewers, and advisory pre-gate checklists.
+This matrix replaces the compiled `stage-graph.json` and `scope-grid.json` from full AI-DLC v2.11.5. Use it to determine stage ordering, execution eligibility per scope, lead/support agents, reviewers, and advisory pre-gate checklists.
 
 ## 1. Scopes Overview (11 Scopes)
 

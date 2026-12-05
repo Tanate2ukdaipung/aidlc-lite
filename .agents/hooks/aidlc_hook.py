@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI-DLC Lite v0.4.1 — Universal Cross-Harness Hook Core (Python 3 stdlib only).
+AI-DLC Lite v0.5.0 — Universal Cross-Harness Hook Core (Python 3 stdlib only).
 
 Zero external dependencies (no Bun, no pip packages, no jq).
 Supports 8 industry agent harnesses:

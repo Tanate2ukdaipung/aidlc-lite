@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI-DLC Lite v0.4.1 — Safe Cross-Harness Hook Activator.
+AI-DLC Lite v0.5.0 — Safe Cross-Harness Hook Activator.
 
 Installs, merges, configures, checks, or uninstalls AI-DLC Lite hooks for any
 combination of the 8 supported industry harnesses without clobbering existing

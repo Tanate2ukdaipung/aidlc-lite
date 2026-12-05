@@ -1,4 +1,4 @@
-# Stage Protocol — AI-DLC Lite (v2.7.0 Pure Markdown)
+# Stage Protocol — AI-DLC Lite (v2.11.5 Pure Markdown)
 
 MANDATORY: All 33 stages follow this protocol. Specialized modules extend it when needed:
 - `stage-protocol-construction.md` — Construction phase, Bolts, Units, and Code Generation plan contract
@@ -154,7 +154,7 @@ Scale every deliverable's thoroughness to the active `Depth` in `aidlc-state.md`
 | **Comprehensive** | Enterprise-grade rigor: exhaustive NFRs, ADRs, threat models, full traceability | Deep discovery across compliance, scale, ops | Strict coverage floors, security & performance validation |
 
 ### Minimal-Depth Artifact Budget (Parity Without Bloat)
-Even at `Minimal` depth (e.g., `poc`, `express`, `bugfix`), **still create every required `produces:` deliverable** declared by the stage frontmatter so file structure stays 100% consistent with AI-DLC v2.7.0 — keep secondary files ultra-concise (5–20 lines, zero filler prose):
+Even at `Minimal` depth (e.g., `poc`, `express`, `bugfix`), **still create every required `produces:` deliverable** declared by the stage frontmatter so file structure stays 100% consistent with AI-DLC v2.11.5 — keep secondary files ultra-concise (5–20 lines, zero filler prose):
 - `stakeholder-map.md`: 1 compact table (role, goal, decision authority).
 - `unit-test-instructions.md`: exact test command, test file path(s), and requirement-to-test bullets.
 - `traceability.json`: compact JSON mapping each `FR`/`NFR`/`US` ID to its target file path (`status: "OK"`).

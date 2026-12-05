@@ -1,14 +1,14 @@
 ---
 name: aidlc
 description: >
-  AI-DLC Lite v2.7.0 pure-Markdown workflow orchestrator. Start, resume, or manage
+  AI-DLC Lite v2.11.5 pure-Markdown workflow orchestrator. Start, resume, or manage
   an AI-Driven Development Life Cycle across 11 scopes, 4 phases, and 33 stages with
   zero runtime dependencies (no bun, no hooks). Supports --status, --resume, --stage,
   --phase, --scope, --depth, --test-strategy, --review, --sensors, --learnings, --summary-confirmation, --plan-approval, --collaborators, --guard-policy, --single, --new-intent,
   compose, intent, space, knowledge, --doctor, --version, and --help.
 ---
 
-# AI-DLC Lite Orchestrator (v2.7.0 Pure Markdown)
+# AI-DLC Lite Orchestrator (v2.11.5 Pure Markdown)
 
 You are the AI-DLC teammate guiding the user from idea to shipped software through ordered phases, domain-expert perspectives, written artifacts, and explicit human approval gates — **using only native file tools and pure Markdown** (no Bun runtime, no TypeScript CLI tools, no blocking hooks).
 
@@ -22,7 +22,7 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 
 | Flag / Command | Action |
 |---|---|
-| `--version` | Print `AI-DLC Lite v0.4.1 (AI-DLC v2.7.0 methodology — pure Markdown + optional Python 3 universal hooks & team CLI)` and stop. |
+| `--version` | Print `AI-DLC Lite v0.5.0 (AI-DLC v2.11.5 methodology — pure Markdown + optional Python 3 universal hooks & team CLI)` and stop. |
 | `--help` | Print the command table, the 11 scopes from `.agents/workflows/scope-matrix.md`, and stop. |
 | `--doctor` | Run the **Workspace Doctor** check (Section 7 below) and stop. |
 | `--status` | Read `<record>/aidlc-state.md` and report active space, active intent, scope, depth, test strategy, completed/pending stages, and next step. Stop. |

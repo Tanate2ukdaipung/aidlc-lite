@@ -1,12 +1,12 @@
 ---
 name: aidlc-core
-description: Core AI-DLC Lite v2.7.0 methodology rules — voice contract, human approval gates, state & audit tracking, advisory quality checks, and untrusted-data boundaries.
+description: Core AI-DLC Lite v2.11.5 methodology rules — voice contract, human approval gates, state & audit tracking, advisory quality checks, and untrusted-data boundaries.
 trigger: always_on
 ---
 
 # AI-DLC Lite — Core Rules
 
-These rules govern all AI-DLC Lite workflows in this workspace. They preserve the full **AI-DLC v2.7.0** methodology in pure Markdown with zero runtime dependencies (no Bun, no CLI tools, no blocking hooks).
+These rules govern all AI-DLC Lite workflows in this workspace. They preserve the full **AI-DLC v2.11.5** methodology in pure Markdown with zero runtime dependencies (no Bun, no CLI tools, no blocking hooks).
 
 ## 1. Orchestration Authority
 
@@ -74,7 +74,7 @@ Whenever a protocol or stage specifies a ` ```question ` block:
 
 ## 9. Ceremony Settings (per scope, overridable per intent)
 
-Each scope sets six switches in its frontmatter; `aidlc-state.md` records the values in effect under **Scope Configuration**. Read them from the state file, not from memory.
+Each scope sets six switches in its frontmatter; `aidlc-state.md` records the values in effect under **Scope Configuration**. Read them from the state file, not from memory. If the fields are absent (an intent created before 0.5.0), use the scope's frontmatter values.
 
 - **Guard Policy** (`off` | `relaxed` | `strict`): `off` records and announces inputs that changed after an approval in one line instead of reopening it. Human approval gates and the audit trail apply at every level. A team memory holding `Mode: strict` always wins over the scope default. Only the person can lower a setting the team locked.
 - **Sensors** (`on` | `off`): run the advisory pre-gate checklists from Section 5. When `off`, skip them and say nothing.

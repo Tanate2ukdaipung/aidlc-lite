@@ -31,6 +31,17 @@ deduplicate timestamp fields produced by older versions.
 | ✓ `WORKFLOW_PARKED` | Workflow parked mid-flow for a later session (no stage advanced) | Timestamp, Stage | `tools/aidlc-state.ts park` |
 | ✓ `WORKFLOW_UNPARKED` | Park marker cleared on explicit `--resume` re-entry | Timestamp | `tools/aidlc-state.ts unpark` |
 
+### Lite 0.5.0 additions (written by the agent with native file tools)
+
+| Event | When | Required Fields | Emitter |
+|-------|------|-----------------|---------|
+| `CEREMONY_CHANGED` | A ceremony switch (sensors, learnings, summary confirmation, plan approval, collaborators, guard policy) changed | Timestamp, Setting, Old, New | `/aidlc --<setting>` |
+| `PROJECT_TYPE_CHANGED` | Project type set to greenfield or brownfield | Timestamp, Old, New | `/aidlc --project-type` |
+| `STAGE_SKIPPED_BY_USER` / `STAGE_ADDED_BY_USER` | The person removed or added a stage in the plan | Timestamp, Stage | `/aidlc --skip` / `--add` |
+| `WORKFLOW_ARCHIVED` / `WORKFLOW_UNARCHIVED` | An unfinished intent was retired or restored | Timestamp | `/aidlc intent archive` / `unarchive` |
+| `REPO_ADDED` | A repo joined the work | Timestamp, Repo, Reason | `aidlc_cli.py workspace add-repo` |
+
+
 ### Phase Lifecycle (4 events)
 
 | Event | When | Required Fields | Emitter |
