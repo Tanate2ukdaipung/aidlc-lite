@@ -112,7 +112,10 @@ Repeat for each in-scope (`EXECUTE`) stage in order from `.agents/workflows/scop
    - Always apply `.agents/workflows/protocols/stage-protocol.md`.
    - Multi-agent stage (`mode: pipeline` or `mode: mob`): also read `stage-protocol-ensemble.md`.
    - Stage with `reviewer:` configured (unless `--review none`): also read `stage-protocol-reviewer.md`.
-   - Construction phase: also read `stage-protocol-construction.md` (and `stage-protocol-swarm.md` if running multiple units in parallel via subagents).
+   - Summary Confirmation `on` and the stage asks questions: also read `stage-protocol-summary.md`.
+   - Learnings `on`: also read `stage-protocol-learnings.md`.
+   - Collaborators `on` and the stage has `support_agents` with a mode other than `inline`: also read `stage-protocol-collaborators.md`.
+   - Construction phase: also read `stage-protocol-construction.md` (and `stage-protocol-swarm.md` if running multiple units in parallel via subagents). On Code Generation and Build and Test also read `stage-protocol-loopback.md`; at a Unit or skeleton checkpoint also read `stage-protocol-checkpoint.md`; for a per-Unit review also read `stage-protocol-reviewer-unit.md`.
 6. **Initialize stage bookkeeping**:
    - Update `<record>/aidlc-state.md`: set stage checkbox to `[-]`, update `Current Stage`, `Active Agent`, and `Last Updated`.
    - Append `STAGE_STARTED` to `<record>/audit.md`.
@@ -156,7 +159,7 @@ Before marking the stage `[?]` and presenting the approval gate:
   1. Mark stage `[R]` in `aidlc-state.md`, increment `Revision Count`, and append `STAGE_REVISING` with user feedback to `audit.md`.
   2. Apply the requested changes (Keep / Modify / Redo with the user), re-run advisory checks/review if artifacts changed, and re-open the gate (Section 3.4).
 - **If `Approve`**:
-  1. **§13 Learnings Ritual (Lightweight Mandatory Check)**: Review `<record>/<phase>/<stage-slug>/memory.md` and ask **"Anything to add for next time?"** via `question-rendering.md` with **`Nothing to add — keep in stage diary only (Recommended)`** first, plus any durable candidates to save to `project.md` or `team.md` (checking for conflicts with `org.md` first). Append `LEARNING_CHECKED` or `LEARNING_PERSISTED` to `audit.md`.
+  1. **Learnings**: nothing more to ask here. When Learnings is `on`, the corrections-only learnings step (`stage-protocol-learnings.md`) already ran before the gate was presented.
   2. Mark stage `[x]` in `aidlc-state.md`, update `Completed` count, `Last Completed Stage`, and `Next Stage`.
   3. Append `GATE_APPROVED` and `STAGE_COMPLETED` to `audit.md`.
   4. If crossing a phase boundary, update `Phase Progress` and append `PHASE_COMPLETED` + `PHASE_STARTED`.
@@ -197,7 +200,7 @@ When the user runs `/aidlc --doctor`, inspect and report a concise PASS/WARN tab
 1. Entrypoints present: `AGENTS.md`, `CLAUDE.md`
 2. Core rules present: `.agents/rules/aidlc-core.md`, `.agents/rules/aidlc-memory.md`
 3. Orchestrator & question annex present: `.agents/skills/aidlc/SKILL.md`, `.agents/skills/aidlc/question-rendering.md`
-4. Workflows complete: `.agents/workflows/scope-matrix.md`, 11 scopes, 8 protocols, 33 stages, 14 agents, 6 sensors, knowledge directory
+4. Workflows complete: `.agents/workflows/scope-matrix.md`, 11 scopes, 14 protocols, 33 stages, 14 agents, 6 sensors, knowledge directory
 5. Layered memory present: `aidlc/spaces/<space>/memory/{org,team,project}.md` and 4 phase files
 6. Active intent state (if any): `<record>/aidlc-state.md` readable and consistent with merged audit (`audit.md` + `audit/*.md` via `python3 .agents/hooks/aidlc_cli.py audit count`)
 7. Universal hooks, team CLI & `.gitignore` status: inspect `.agents/hooks/config.json` (report mode `off`/`advisory`/`strict`, `audit_sharding`, and enabled harness adapters), run `python3 .agents/hooks/enable.py --check-hook-paths` to confirm no installed harness uses bare relative hook paths (suggest `python3 .agents/hooks/enable.py --refresh` if flagged), verify `.gitignore` carries an up-to-date `# >>> aidlc-lite managed ... >>>` block (suggest `python3 .agents/hooks/enable.py --sync-gitignore` if missing/stale), and if `aidlc/repos.json` exists run `python3 .agents/hooks/aidlc_cli.py workspace doctor`.

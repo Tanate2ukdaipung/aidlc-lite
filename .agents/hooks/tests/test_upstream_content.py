@@ -53,6 +53,34 @@ class TestPortedContent(unittest.TestCase):
         self.assertTrue((WORKFLOWS / "knowledge" / "aidlc-shared" / "adding-a-repo.md").is_file())
 
 
+class TestProtocolModules(unittest.TestCase):
+    MODULES = ("summary", "learnings", "collaborators", "loopback", "checkpoint", "reviewer-unit")
+
+    def test_modules_exist_and_are_loaded_by_skill(self) -> None:
+        skill = read(AGENTS / "skills" / "aidlc" / "SKILL.md")
+        for name in self.MODULES:
+            module = WORKFLOWS / "protocols" / f"stage-protocol-{name}.md"
+            self.assertTrue(module.is_file(), name)
+            self.assertIn(f"stage-protocol-{name}.md", skill, name)
+
+    def test_protocol_count_is_documented(self) -> None:
+        count = len(list((WORKFLOWS / "protocols").glob("stage-protocol*.md"))) + len(
+            list((WORKFLOWS / "protocols").glob("stage-definition.md"))
+        )
+        self.assertIn(f"{count} protocols", read(AGENTS / "skills" / "aidlc" / "SKILL.md"))
+
+    def test_learnings_asks_only_after_corrections(self) -> None:
+        proto = read(WORKFLOWS / "protocols" / "stage-protocol.md")
+        self.assertNotIn("Anything to add for next time?", proto)
+        self.assertNotIn("Anything to add for next time?", read(AGENTS / "skills" / "aidlc" / "SKILL.md"))
+        self.assertIn("corrected you", read(WORKFLOWS / "protocols" / "stage-protocol-learnings.md"))
+
+    def test_construction_protocol_keeps_finished_work(self) -> None:
+        text = read(WORKFLOWS / "protocols" / "stage-protocol-construction.md")
+        for needle in ("Finished Units stay finished", "Your files stay yours", "aidlc/<intent-slug>/<unit>"):
+            self.assertIn(needle, text, needle)
+
+
 class TestAddRepo(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="aidlc-add-repo-"))

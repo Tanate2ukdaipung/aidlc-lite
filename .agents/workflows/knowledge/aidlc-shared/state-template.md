@@ -28,6 +28,7 @@ Authoritative reference:
 - **Stages to Skip**: [comma-separated stage numbers with reasons, or none]
 - **Depth**: [Minimal/Standard/Comprehensive]
 - **Test Strategy**: [Minimal/Standard/Comprehensive]
+- **Construction Verification Command**: [empty until the person approves one at the first Unit or skeleton checkpoint]
 - **Guard Policy**: [off/relaxed/strict — from the scope's `guard_policy`]
 - **Sensors**: [on/off — from the scope's `sensors`]
 - **Learnings**: [on/off — from the scope's `learnings`]

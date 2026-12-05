@@ -104,5 +104,5 @@ Follow stage-protocol.md §13 by maintaining
 memory file stays in the artefact directory and the stage file remains
 immutable. This auto-proceeding bootstrap stage (`gate: false`) has no
 approval gate, so skip surfacing and persisting learnings and the mandatory
-"Anything to add for next time?" question; the gate-bound ritual begins with
+learnings question; the gate-bound ritual begins with
 the first post-initialization stage.

@@ -364,6 +364,7 @@ class TestV040TeamScaleModules(unittest.TestCase):
                 "--json",
             )
             self.assertEqual(r_wt.returncode, 0, r_wt.stderr)
+            self.assertEqual(json.loads(r_wt.stdout)["branch"], "aidlc/261201-team-demo/unit-02-billing")
             stamp = wt_dir / "aidlc" / ".aidlc-unit-scope.json"
             self.assertTrue(stamp.is_file())
             self.assertEqual(json.loads(stamp.read_text(encoding="utf-8"))["unit"], "unit-02-billing")

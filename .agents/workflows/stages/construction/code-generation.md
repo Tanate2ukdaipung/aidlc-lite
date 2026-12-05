@@ -194,6 +194,8 @@ to the user.
 
 ### Step 3: Plan Approval
 
+The plan lists every file the person already had that it will change, with the reason (`stage-protocol-construction.md` §7), and records the unit-test command so it runs as written from the project root.
+
 Before presenting the approval, create or update
 `<code-generation-record>/code-generation-questions.md`
 with a **Plan Approval** question covering `code-generation-plan.md`, its
