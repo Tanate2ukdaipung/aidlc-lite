@@ -67,3 +67,22 @@ Whenever a protocol or stage specifies a ` ```question ` block:
 - Validate Mermaid diagram syntax before writing and include a brief plain-text fallback.
 - Check generated Markdown for escaping issues and broken links.
 - **Keep shell sessions at the repository root**: avoid persistent `cd <subdir>` in shared shell tools; prefer subshells `(cd <subdir> && ...)` or absolute / repo-root paths so relative tooling and hooks never lose workspace context.
+
+## 9. Ceremony Settings (per scope, overridable per intent)
+
+Each scope sets six switches in its frontmatter; `aidlc-state.md` records the values in effect under **Scope Configuration**. Read them from the state file, not from memory.
+
+- **Guard Policy** (`off` | `relaxed` | `strict`): `off` records and announces inputs that changed after an approval in one line instead of reopening it. Human approval gates and the audit trail apply at every level. A team memory holding `Mode: strict` always wins over the scope default. Only the person can lower a setting the team locked.
+- **Sensors** (`on` | `off`): run the advisory pre-gate checklists from Section 5. When `off`, skip them and say nothing.
+- **Learnings** (`on` | `off`): when `on`, ask "Keep that for next time?" only after the person corrected you in a stage. When `off`, ask nothing.
+- **Summary Confirmation** (`on` | `off`): applies the pre-generation summary stop in Section 3. When `off`, generate directly from the recorded answers with no confirmation question.
+- **Plan Approval** (`on` | `off`): when `off`, show one line naming `code-generation-plan.md`, then start Code Generation. Say the person can ask to review a plan or to be asked about every plan. The hook honors `Plan Approval: off` in `aidlc-state.md`.
+- **Collaborators** (`on` | `off`): when `off`, each stage runs with its lead agent only and the stage's `support_agents` are not brought in.
+
+Switches are changed per intent with `/aidlc --sensors|--learnings|--summary-confirmation|--plan-approval|--collaborators on|off` and `--guard-policy off|relaxed|strict`. Apply the change at once, update `aidlc-state.md`, append `CEREMONY_CHANGED` (setting, old, new) to the audit trail, and name the way back in one line.
+
+## 10. Markdown Hygiene for Appends
+
+- When appending a bullet under a `## ` heading in a method or memory file, keep exactly one blank line between it and the next `## ` heading. Do not add a trailing blank line at end of file.
+- A summary confirmation stays valid when an `## Assumption Confirmation` section is appended after a blank-delimited `---` divider. Substantive edits to the confirmed answers still need a new confirmation.
+- When a review-findings table row has the wrong number of cells, report the actual and expected cell counts and the expected column order. Suggest a missing value or an unescaped `|` in an earlier cell. Do not guess which column was omitted, and do not close the review until the row is corrected.

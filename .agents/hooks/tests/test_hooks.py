@@ -246,6 +246,24 @@ class TestAidlcLiteHooks(unittest.TestCase):
         self.assertEqual(code_pass, 0)
         self.assertEqual(out_pass, {})
 
+    def test_plan_approval_off_in_state_skips_guard(self) -> None:
+        src_file = self.tmp / "src" / "app.py"
+        state = self.record / "aidlc-state.md"
+        state.write_text(
+            state.read_text(encoding="utf-8").replace(
+                "- **Depth**: Minimal", "- **Depth**: Minimal\n- **Plan Approval**: off"
+            ),
+            encoding="utf-8",
+        )
+        code, out, _ = invoke_hook(
+            "claude",
+            "pre-tool",
+            {"cwd": str(self.tmp), "tool_name": "Write", "tool_input": {"file_path": str(src_file)}},
+            env_extra={"AIDLC_HOOK_MODE": "strict"},
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(out, {})
+
     def test_safety_guard_and_override(self) -> None:
         # Strict blocks destructive command
         code, out, _ = invoke_hook(

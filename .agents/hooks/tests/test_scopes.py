@@ -1,0 +1,74 @@
+"""Drift tests: scope frontmatter, scope matrix membership, and stage counts."""
+import re
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+WORKFLOWS = REPO_ROOT / ".agents" / "workflows"
+COLUMNS = ["bugfix", "classic", "enterprise", "express", "feature", "infra", "mvp", "poc", "refactor", "security-patch", "workshop"]
+EXPECTED_STAGES = {
+    "bugfix": 9, "classic": 18, "enterprise": 33, "express": 10, "feature": 33, "infra": 15,
+    "mvp": 23, "poc": 8, "refactor": 10, "security-patch": 10, "workshop": 26,
+}
+# guard_policy, sensors, learnings, summary_confirmation, plan_approval, collaborators
+EXPECTED_CEREMONY = {
+    "express": ("off", "off", "off", "off", "off", "off"),
+    "bugfix": ("off", "on", "off", "off", "on", "off"),
+    "poc": ("off", "on", "on", "on", "off", "off"),
+    "classic": ("off", "on", "on", "off", "on", "off"),
+    "enterprise": ("strict", "on", "on", "on", "on", "on"),
+}
+DEFAULT_CEREMONY = ("off", "on", "on", "on", "on", "off")
+KEYS = ("guard_policy", "sensors", "learnings", "summary_confirmation", "plan_approval", "collaborators")
+
+
+def frontmatter(path: Path) -> dict:
+    text = path.read_text(encoding="utf-8")
+    block = re.match(r"---\n(.*?)\n---\n", text, re.S).group(1)
+    return dict(re.findall(r"^([a-z_]+):\s*(.+?)\s*$", block, re.M))
+
+
+def matrix_counts() -> dict:
+    counts = {name: 0 for name in COLUMNS}
+    for line in (WORKFLOWS / "scope-matrix.md").read_text(encoding="utf-8").splitlines():
+        if not re.match(r"\| \d\.\d \|", line):
+            continue
+        cells = [c.strip() for c in line.split("|")]
+        marks = cells[-12:-1]
+        for name, mark in zip(COLUMNS, marks):
+            if mark == "✓":
+                counts[name] += 1
+    return counts
+
+
+class TestScopes(unittest.TestCase):
+    def test_matrix_stage_counts(self) -> None:
+        self.assertEqual(matrix_counts(), EXPECTED_STAGES)
+
+    def test_overview_table_counts_match_matrix(self) -> None:
+        text = (WORKFLOWS / "scope-matrix.md").read_text(encoding="utf-8")
+        for name, count in EXPECTED_STAGES.items():
+            m = re.search(rf"\| `{re.escape(name)}` \| \w+ \| \w+ \| (\d+) \|", text)
+            self.assertIsNotNone(m, name)
+            self.assertEqual(int(m.group(1)), count, name)
+
+    def test_scope_ceremony_frontmatter(self) -> None:
+        for name in COLUMNS:
+            fm = frontmatter(WORKFLOWS / "scopes" / f"aidlc-{name}.md")
+            got = tuple(fm.get(k) for k in KEYS)
+            self.assertEqual(got, EXPECTED_CEREMONY.get(name, DEFAULT_CEREMONY), name)
+
+    def test_existing_code_scopes(self) -> None:
+        for name in COLUMNS:
+            fm = frontmatter(WORKFLOWS / "scopes" / f"aidlc-{name}.md")
+            expected = "true" if name in {"bugfix", "refactor", "security-patch"} else None
+            self.assertEqual(fm.get("existing_code"), expected, name)
+
+    def test_state_template_lists_ceremony_fields(self) -> None:
+        text = (WORKFLOWS / "knowledge" / "aidlc-shared" / "state-template.md").read_text(encoding="utf-8")
+        for label in ("Guard Policy", "Sensors", "Learnings", "Summary Confirmation", "Plan Approval", "Collaborators"):
+            self.assertIn(f"**{label}**", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

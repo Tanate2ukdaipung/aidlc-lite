@@ -205,9 +205,9 @@ python3 -m unittest discover -s .agents/hooks/tests -v
 | `express` | Minimal | 10 | Small, clear features with lightweight design & tests |
 | `refactor` | Standard | 10 | Behavior-preserving code restructuring |
 | `security-patch` | Standard | 10 | Targeted vulnerability remediation |
-| `infra` | Standard | 13 | Infrastructure & IaC changes |
+| `infra` | Standard | 15 | Infrastructure & IaC changes |
 | `mvp` | Standard | 23 | Lean end-to-end product launch |
-| `classic` | Standard | 26 | Inception → Construction → Operation (skips Ideation) |
+| `classic` | Standard | 18 | Inception → Construction through Build and Test (skips Ideation, CI Pipeline, Operation) |
 | `workshop` | Standard | 26 | Guided workshop / hands-on build |
 | `feature` | Standard | 33 | Full-lifecycle feature delivery (default fallback) |
 | `enterprise` | Comprehensive | 33 | Full governance, threat modeling, ADRs, and compliance |

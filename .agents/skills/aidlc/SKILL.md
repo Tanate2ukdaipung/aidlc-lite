@@ -4,7 +4,7 @@ description: >
   AI-DLC Lite v2.7.0 pure-Markdown workflow orchestrator. Start, resume, or manage
   an AI-Driven Development Life Cycle across 11 scopes, 4 phases, and 33 stages with
   zero runtime dependencies (no bun, no hooks). Supports --status, --resume, --stage,
-  --phase, --scope, --depth, --test-strategy, --review, --single, --new-intent,
+  --phase, --scope, --depth, --test-strategy, --review, --sensors, --learnings, --summary-confirmation, --plan-approval, --collaborators, --guard-policy, --single, --new-intent,
   compose, intent, space, knowledge, --doctor, --version, and --help.
 ---
 
@@ -32,6 +32,12 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 | `--depth <Minimal\|Standard\|Comprehensive>` | Set or override depth in `aidlc-state.md` and log `DEPTH_CHANGED`. |
 | `--test-strategy <Minimal\|Standard\|Comprehensive>` | Set or override test strategy in `aidlc-state.md` and log `TEST_STRATEGY_CHANGED`. |
 | `--review <adversarial\|advisory\|none>` | Set or override stage review intensity in `aidlc-state.md` and log `REVIEW_CLASS_CHANGED`. |
+| `--sensors <on\|off>` | Set the intent's Sensors switch (see `aidlc-core.md` §9), update `aidlc-state.md`, log `CEREMONY_CHANGED`. |
+| `--learnings <on\|off>` | Same for the Learnings switch. |
+| `--summary-confirmation <on\|off>` | Same for the Summary Confirmation switch. |
+| `--plan-approval <on\|off>` | Same for Plan Approval. Never lower it when the team locked `Mode: strict` in `team.md`; say where it is locked. |
+| `--collaborators <on\|off>` | Same for Collaborators: `on` brings each stage's `support_agents` back for this intent. |
+| `--guard-policy <off\|relaxed\|strict>` | Set Guard Policy. Refuse a value lower than the team's locked `Mode: strict`. |
 | `--stage <slug> [--single]` | Jump to `<slug>` in the active workflow (confirm backward jumps and note invalidated downstream artifacts). With `--single`, run that stage in isolation without advancing `Current Stage` in `aidlc-state.md`. |
 | `--phase <name>` | Jump to the first in-scope stage of `ideation`, `inception`, `construction`, or `operation`. |
 | `--new-intent [description]` | Create a fresh intent directory under `aidlc/spaces/<space>/intents/<slug>-<shortid>/` and point `active-intent` to it. |
@@ -65,7 +71,7 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
    - `infra` — Infrastructure, IaC, and operational provisioning changes.
    - `mvp` — Lean end-to-end product launch.
    - `feature` — Default full-lifecycle scope at Standard depth.
-   - `classic` — Inception → Construction → Operation (skips Ideation).
+   - `classic` — Inception → Construction through Build and Test, 18 stages (skips Ideation, CI Pipeline and Operation).
    - `workshop` — Guided hands-on learning / workshop build.
    - `enterprise` — Full 33-stage lifecycle at Comprehensive depth with full governance.
 2. Unless the user explicitly passed `--scope <name>`, briefly confirm the proposed scope, depth, and key stages using a structured question (via `question-rendering.md`) so the user can accept or adjust before creating artifacts.
@@ -76,7 +82,7 @@ When creating a new intent record `<record> = aidlc/spaces/<space>/intents/<YYMM
 2. **Workspace Detection** (`.agents/workflows/stages/initialization/workspace-detection.md`): Inspect the workspace root to determine **Greenfield** vs **Brownfield**, languages, frameworks, and build/test tooling.
 3. **State Init** (`.agents/workflows/stages/initialization/state-init.md`):
    - Create `<record>/project-description.md` storing the user's exact verbatim request.
-   - Create `<record>/aidlc-state.md` from `.agents/workflows/knowledge/aidlc-shared/state-template.md`, populating the Stage Progress checklist from `.agents/workflows/scope-matrix.md` for the chosen scope.
+   - Create `<record>/aidlc-state.md` from `.agents/workflows/knowledge/aidlc-shared/state-template.md`, populating the Stage Progress checklist from `.agents/workflows/scope-matrix.md` for the chosen scope and the Scope Configuration ceremony fields (Guard Policy, Sensors, Learnings, Summary Confirmation, Plan Approval, Collaborators) from the scope file's frontmatter.
    - Create `<record>/audit.md` and append `WORKFLOW_STARTED`, `WORKSPACE_SCAFFOLDED`, `WORKSPACE_SCANNED`, `WORKSPACE_INITIALISED`, and `PHASE_STARTED`.
 
 ---
@@ -94,7 +100,7 @@ Repeat for each in-scope (`EXECUTE`) stage in order from `.agents/workflows/scop
 2. **Load stage definition**: Read `.agents/workflows/stages/<phase>/<stage-slug>.md`.
 3. **Check conditional skip**: If the stage frontmatter has `execution: CONDITIONAL` and its condition clearly does not apply (e.g., `reverse-engineering` on a greenfield repo with no existing code), mark it `[S]` with a clear reason in `aidlc-state.md`, append `STAGE_SKIPPED` to `audit.md`, and advance to the next stage.
 4. **Load persona & knowledge**:
-   - Read the stage's `lead_agent` persona from `.agents/workflows/agents/<lead_agent>.md` (and `support_agents` if multi-agent).
+   - Read the stage's `lead_agent` persona from `.agents/workflows/agents/<lead_agent>.md` (and `support_agents` only when the state file shows **Collaborators: on** or the stage mode is `pipeline`/`mob`; otherwise run with the lead agent alone).
    - Load relevant reference guides from `.agents/workflows/knowledge/aidlc-shared/` and `.agents/workflows/knowledge/<lead_agent>/`, plus any user files in `aidlc/spaces/<space>/knowledge/`.
    - Load upstream artifacts listed in the stage's `consumes:` frontmatter (if an expected upstream artifact is missing, consult `.agents/workflows/protocols/stage-protocol-recovery.md`).
 5. **Load specialized protocol modules** only when relevant:
@@ -113,7 +119,7 @@ Execute **every** `### Step` in `.agents/workflows/stages/<phase>/<stage-slug>.m
   1. Write `<record>/<phase>/<stage-slug>/<stage>-questions.md` with clear A–E + X (`Other`) choices and `[Answer]:` placeholders.
   2. Offer the tri-mode interaction choice (`Guide me`, `I'll edit the file`, `Chat`, or `Other`) using `question-rendering.md` and stop for the user's reply (unless the user explicitly told you to reuse their chosen mode for the rest of the run).
   3. Record answers in the questions file and resolve any contradictions.
-  4. **Pre-Generation Summary Stop**: Present a consolidated summary of all resolved decisions and ask for explicit confirmation before writing the deliverable artifacts. Append `DECISION_RECORDED` and `QUESTION_ANSWERED` to `audit.md`.
+  4. **Pre-Generation Summary Stop** (only when **Summary Confirmation: on**; when `off`, generate directly from the recorded answers): Present a consolidated summary of all resolved decisions and ask for explicit confirmation before writing the deliverable artifacts. Append `DECISION_RECORDED` and `QUESTION_ANSWERED` to `audit.md`.
 - **Execution topologies**:
   - `inline`: Run directly in the main session adopting the `lead_agent` persona.
   - `subagent` / `pipeline` / `mob`: **Always prefer native subagent delegation** when your harness provides a subagent tool (Antigravity `invoke_subagent`, Claude `Agent`, Kiro `subagent`, Codex subagents), passing active rules, consumes paths, and stage instructions in the brief. Fall back to sequential inline role passes only on single-agent harnesses.
@@ -125,7 +131,7 @@ Before marking the stage `[?]` and presenting the approval gate:
    - Confirm every `### Step` in the stage file ran (including assumption-resolution steps such as Intent Capture Step 5).
    - Confirm **every** required artifact listed in the stage's frontmatter `produces:` exists on disk (respecting `Test Strategy` filtering for `build-and-test` and `Minimal` depth conciseness per `stage-protocol.md` §8).
    - Check for stage-specific conditional gate options (e.g., `Add User Stories` on `requirements-analysis` when `user-stories` is `SKIP`, or `Add Units Generation` on `domain-design` when `units-generation` is `SKIP`).
-2. **Advisory Sensors**: Check each checklist listed in the stage's `sensors:` frontmatter under `.agents/workflows/sensors/aidlc-<sensor>.md` (and verify `traceability.json` targets exist on disk when produced). Fix clear defects; surface any remaining advisories at the gate.
+2. **Advisory Sensors** (skip when **Sensors: off**): Check each checklist listed in the stage's `sensors:` frontmatter under `.agents/workflows/sensors/aidlc-<sensor>.md` (and verify `traceability.json` targets exist on disk when produced). Fix clear defects; surface any remaining advisories at the gate.
 3. **Reviewer Pass**: If the stage specifies a `reviewer:` and `--review` is not `none`:
    - Delegate to a fresh read-only subagent adopting `.agents/workflows/agents/<reviewer>.md` whenever native subagents are available (otherwise run a dedicated critical review pass inline) per `stage-protocol-reviewer.md`.
    - Write `<record>/<phase>/<stage-slug>/review.md` with findings categorized as Critical / Major / Minor / Advisory.
@@ -159,7 +165,7 @@ Before marking the stage `[?]` and presenting the approval gate:
 In Construction, when `units-generation` and `delivery-planning` decomposed the work into multiple Units/Bolts:
 - Follow `.agents/workflows/protocols/stage-protocol-construction.md`.
 - If the active scope sets `skeleton: on`, run **Bolt 1 (Walking Skeleton)** solo with full approval gates, then ask the user's **Autonomy Mode** preference (`gate every Bolt` vs `continue autonomously with gates at Bolt end`) and record it in `aidlc-state.md`.
-- For **Code Generation**: ALWAYS generate `code-generation-plan.md` first, stop for explicit **Plan Approval**, and only then write application code and tests according to the active Testing Posture from `org.md`/`team.md`.
+- For **Code Generation**: ALWAYS generate `code-generation-plan.md` first, stop for explicit **Plan Approval** (when **Plan Approval: off**, show one line naming the plan, say the person can ask to review it, and start), and only then write application code and tests according to the active Testing Posture from `org.md`/`team.md`.
 - Use standard `git checkout -b` or `git worktree add` only if the user wants branch/worktree isolation — never require Bun worktree scripts.
 
 ---

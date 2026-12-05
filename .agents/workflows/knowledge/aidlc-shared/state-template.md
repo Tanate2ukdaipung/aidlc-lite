@@ -27,6 +27,12 @@ Authoritative reference:
 - **Stages to Skip**: [comma-separated stage numbers with reasons, or none]
 - **Depth**: [Minimal/Standard/Comprehensive]
 - **Test Strategy**: [Minimal/Standard/Comprehensive]
+- **Guard Policy**: [off/relaxed/strict — from the scope's `guard_policy`]
+- **Sensors**: [on/off — from the scope's `sensors`]
+- **Learnings**: [on/off — from the scope's `learnings`]
+- **Summary Confirmation**: [on/off — from the scope's `summary_confirmation`]
+- **Plan Approval**: [on/off — from the scope's `plan_approval`]
+- **Collaborators**: [on/off — from the scope's `collaborators`]
 
 ## Workspace State
 - **Project Root**: [project-relative path, normally `.`; re-derived at runtime, never trusted as an absolute path]

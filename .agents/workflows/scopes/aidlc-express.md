@@ -8,6 +8,12 @@ description: "Lightest run: requirements to deploy, no design pass, no reviewers
 skeleton: off
 runner: true
 review_cap: none
+guard_policy: off
+sensors: off
+learnings: off
+summary_confirmation: off
+plan_approval: off
+collaborators: off
 ---
 
 # express scope
@@ -15,6 +21,16 @@ review_cap: none
 `express` answers the community request for a lightweight run. It follows a
 straight line from requirements to code, test, and deploy without a design
 pass or reviewer dispatch.
+
+## Ceremony defaults
+
+Guard Policy defaults to `off`: inputs that change after an approval are recorded and announced in one line instead of reopening it. Human approval gates and the audit trail stay in force. A team memory holding `Mode: strict` still wins.
+
+- Sensors: `off` · Learnings: `off` · Summary confirmation: `off` · Plan approval: `off` · Collaborators: `off`
+- Plan approval is `off`: once the code plan is written, show one line naming it and start Code Generation. The person can ask to review a plan, or to be asked about every plan, at any time.
+- Collaborators are `off`: each stage runs with its lead agent only. `/aidlc --collaborators on` brings the support agents in.
+
+Override per intent with `/aidlc --sensors on|off`, `--learnings on|off`, `--summary-confirmation on|off`, `--plan-approval on|off` and `--collaborators on|off`. See `.agents/rules/aidlc-core.md` for what each switch does.
 
 ## Why these stages, why skip those
 

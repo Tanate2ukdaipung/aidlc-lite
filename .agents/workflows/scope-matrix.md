@@ -11,9 +11,9 @@ This matrix replaces the compiled `stage-graph.json` and `scope-grid.json` from 
 | `express` | Minimal | off | 10 | Fast path for clear, small features with requirement-driven tests |
 | `refactor` | Standard | off | 10 | Behavior-preserving restructuring of existing code |
 | `security-patch` | Standard | off | 10 | Targeted security vulnerability remediation and validation |
-| `infra` | Standard | off | 13 | Infrastructure, IaC, and operational environment changes |
+| `infra` | Standard | on | 15 | Infrastructure, IaC, and operational environment changes |
 | `mvp` | Standard | on | 23 | Lean end-to-end product launch |
-| `classic` | Standard | on | 26 | Inception → Construction → Operation (skips Ideation) |
+| `classic` | Standard | off | 18 | Inception → Construction through Build and Test (skips Ideation, CI Pipeline and Operation) |
 | `workshop` | Standard | off | 26 | Guided hands-on learning / workshop build |
 | `feature` | Standard | on | 33 | Full-lifecycle feature delivery at Standard depth (default fallback) |
 | `enterprise` | Comprehensive | on | 33 | Full-lifecycle delivery at Comprehensive depth with full governance |
@@ -51,16 +51,16 @@ Scopes key: `bug` = bugfix, `cls` = classic, `ent` = enterprise, `exp` = express
 | 3.2 | construction | `nfr-requirements` | COND | inline | `aidlc-architect-agent` | `aidlc-architecture-reviewer-agent` | required-sections, upstream-coverage, linter, type-check, traceability | — | ✓ | ✓ | — | ✓ | ✓ | ✓ | — | — | ✓ | ✓ |
 | 3.3 | construction | `nfr-design` | COND | inline | `aidlc-architect-agent` | `aidlc-architecture-reviewer-agent` | required-sections, upstream-coverage, linter, type-check, traceability | — | ✓ | ✓ | — | ✓ | ✓ | ✓ | — | — | — | ✓ |
 | 3.4 | construction | `infrastructure-design` | COND | inline | `aidlc-aws-platform-agent` | `aidlc-architecture-reviewer-agent` | required-sections, upstream-coverage, linter, type-check, traceability | — | ✓ | ✓ | — | ✓ | ✓ | ✓ | — | — | — | ✓ |
-| 3.5 | construction | `code-generation` | ALWAYS | subagent | `aidlc-developer-agent` | `aidlc-architecture-reviewer-agent` | required-sections, linter, type-check, traceability | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 3.6 | construction | `build-and-test` | ALWAYS | inline | `aidlc-quality-agent` | — | required-sections, upstream-coverage, type-check | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 3.7 | construction | `ci-pipeline` | COND | inline | `aidlc-pipeline-deploy-agent` | — | required-sections, upstream-coverage, linter, type-check | — | ✓ | ✓ | — | ✓ | ✓ | ✓ | — | — | — | ✓ |
-| 4.1 | operation | `deployment-pipeline` | COND | inline | `aidlc-pipeline-deploy-agent` | — | required-sections, upstream-coverage | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ✓ | ✓ |
-| 4.2 | operation | `environment-provisioning` | COND | inline | `aidlc-aws-platform-agent` | — | required-sections, upstream-coverage | — | ✓ | ✓ | — | ✓ | ✓ | — | — | — | — | ✓ |
-| 4.3 | operation | `deployment-execution` | COND | inline | `aidlc-pipeline-deploy-agent` | — | required-sections, upstream-coverage | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ✓ | ✓ |
-| 4.4 | operation | `observability-setup` | COND | inline | `aidlc-operations-agent` | — | required-sections, upstream-coverage | — | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | — | — | ✓ |
-| 4.5 | operation | `incident-response` | COND | inline | `aidlc-operations-agent` | — | required-sections, upstream-coverage | — | ✓ | ✓ | — | ✓ | — | — | — | — | — | ✓ |
-| 4.6 | operation | `performance-validation` | COND | inline | `aidlc-quality-agent` | — | required-sections, upstream-coverage | — | ✓ | ✓ | — | ✓ | — | — | — | — | — | ✓ |
-| 4.7 | operation | `feedback-optimization` | COND | inline | `aidlc-operations-agent` | — | required-sections, upstream-coverage | — | ✓ | ✓ | — | ✓ | — | — | — | — | — | ✓ |
+| 3.5 | construction | `code-generation` | ALWAYS | subagent | `aidlc-developer-agent` | `aidlc-architecture-reviewer-agent` | required-sections, linter, type-check, traceability | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 3.6 | construction | `build-and-test` | ALWAYS | inline | `aidlc-quality-agent` | — | required-sections, upstream-coverage, type-check | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 3.7 | construction | `ci-pipeline` | COND | inline | `aidlc-pipeline-deploy-agent` | — | required-sections, upstream-coverage, linter, type-check | — | — | ✓ | — | ✓ | ✓ | ✓ | — | — | — | ✓ |
+| 4.1 | operation | `deployment-pipeline` | COND | inline | `aidlc-pipeline-deploy-agent` | — | required-sections, upstream-coverage | ✓ | — | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ✓ | ✓ |
+| 4.2 | operation | `environment-provisioning` | COND | inline | `aidlc-aws-platform-agent` | — | required-sections, upstream-coverage | — | — | ✓ | — | ✓ | ✓ | — | — | — | — | ✓ |
+| 4.3 | operation | `deployment-execution` | COND | inline | `aidlc-pipeline-deploy-agent` | — | required-sections, upstream-coverage | ✓ | — | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ✓ | ✓ |
+| 4.4 | operation | `observability-setup` | COND | inline | `aidlc-operations-agent` | — | required-sections, upstream-coverage | — | — | ✓ | ✓ | ✓ | ✓ | — | — | — | — | ✓ |
+| 4.5 | operation | `incident-response` | COND | inline | `aidlc-operations-agent` | — | required-sections, upstream-coverage | — | — | ✓ | — | ✓ | — | — | — | — | — | ✓ |
+| 4.6 | operation | `performance-validation` | COND | inline | `aidlc-quality-agent` | — | required-sections, upstream-coverage | — | — | ✓ | — | ✓ | — | — | — | — | — | ✓ |
+| 4.7 | operation | `feedback-optimization` | COND | inline | `aidlc-operations-agent` | — | required-sections, upstream-coverage | — | — | ✓ | — | ✓ | — | — | — | — | — | ✓ |
 
 ## 3. File Path Convention
 

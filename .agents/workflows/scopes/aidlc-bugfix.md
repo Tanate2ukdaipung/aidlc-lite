@@ -5,10 +5,18 @@ keywords:
   - fix
   - bug
   - broken
+  - bugfix
 description: Fix a specific bug
 skeleton: off
 runner: true
 review_cap: advisory
+existing_code: true
+guard_policy: off
+sensors: on
+learnings: off
+summary_confirmation: off
+plan_approval: on
+collaborators: off
 ---
 
 # bugfix scope
@@ -17,6 +25,15 @@ Minimal depth for fixing one specific bug in an existing codebase. It
 skips ideation entirely (there is no new product to discover), runs
 reverse-engineering to understand the current code, pulls requirements for
 the fix, then generates, tests, and deploys it.
+
+## Ceremony defaults
+
+Guard Policy defaults to `off`: inputs that change after an approval are recorded and announced in one line instead of reopening it. Human approval gates and the audit trail stay in force. A team memory holding `Mode: strict` still wins.
+
+- Sensors: `on` · Learnings: `off` · Summary confirmation: `off` · Plan approval: `on` · Collaborators: `off`
+- Collaborators are `off`: each stage runs with its lead agent only. `/aidlc --collaborators on` brings the support agents in.
+
+Override per intent with `/aidlc --sensors on|off`, `--learnings on|off`, `--summary-confirmation on|off`, `--plan-approval on|off` and `--collaborators on|off`. See `.agents/rules/aidlc-core.md` for what each switch does.
 
 ## Why these stages, why skip those
 

@@ -786,6 +786,11 @@ def hook_plan_approval_guard(root: Path, file_path: str) -> Optional[str]:
     if not is_code_generation_active(state_fields):
         return None
 
+    # Scopes such as express and poc set `Plan Approval: off`: the plan is shown
+    # in one line and the build starts, so the guard stands aside.
+    if state_fields.get("Plan Approval", "on").strip().lower() == "off":
+        return None
+
     if has_approved_code_gen_plan(record_dir):
         return None
 
