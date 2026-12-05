@@ -48,7 +48,7 @@ Before planning or generating code, resolve the active Testing Posture from `aid
 5. **MANDATORY PLAN APPROVAL STOP**: Record the Plan Approval section in `code-generation-questions.md`, present `code-generation-plan.md` and `unit-test-instructions.md` to the user with structured options (`Approve Plan`, `Request Changes`, `Other`) via `question-rendering.md`, and **END THE TURN**. Do **not** create or modify application source code before the user approves the plan.
 
 ### Part 2 — Generation & Verification (After Explicit Plan Approval)
-1. Record `[Answer]: Approve Plan` in `code-generation-questions.md` and append `GATE_APPROVED` (noting `Plan Approval`) to `audit.md`.
+1. Record `[Answer]: Approve Plan` in `code-generation-questions.md`, run `python3 .agents/hooks/aidlc_cli.py plan stamp` to fingerprint the approved plan and test instructions, and append `GATE_APPROVED` (noting `Plan Approval`) to `audit.md`. If `plan status` reports `changed` before or during generation, stop, reset `[Answer]:`, and ask for approval again.
 2. Execute the approved plan step by step following the active Testing Posture and project code style (`org.md`/`team.md`) — delegating to `aidlc-developer-agent` via native subagent when the harness supports subagents.
 3. Run the project's formatter, linter (`sensors/aidlc-linter.md`), type-checker (`sensors/aidlc-type-check.md`), and unit tests — or run `python3 .agents/hooks/aidlc_cli.py checks` to execute all auto-detected linters and type-checkers across the workspace before opening the gate.
 4. Write `<record>/construction/[<unit>/]code-generation/code-summary.md` documenting files changed, requirements/units traced, test results, and any deviations logged in `memory.md`.

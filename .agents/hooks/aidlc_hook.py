@@ -30,7 +30,7 @@ _HOOKS_DIR = str(Path(__file__).resolve().parent)
 if _HOOKS_DIR not in sys.path:
     sys.path.insert(0, _HOOKS_DIR)
 
-from lib import audit_store, code_checks, unit_board, usage_ledger  # noqa: E402
+from lib import audit_store, code_checks, plan_fingerprint, unit_board, usage_ledger  # noqa: E402
 
 VALID_MODES = {"off", "advisory", "strict"}
 VALID_HARNESSES = {
@@ -432,6 +432,8 @@ def hook_session_resume(root: Path, payload: Dict[str, Any], *, sharding: bool =
         return None
 
     fields = parse_state_fields(state_path)
+    if fields.get("Archived", "").strip().lower() == "true":
+        return None
     status = fields.get("Status", "Running")
     scope = fields.get("Scope", "unknown")
     phase = fields.get("Lifecycle Phase", "unknown")
@@ -762,6 +764,9 @@ def has_approved_code_gen_plan(record_dir: Path) -> bool:
         try:
             content = qfile.read_text(encoding="utf-8")
             if re.search(r"\[Answer\]\s*:\s*Approve\s+Plan\b", content, re.IGNORECASE):
+                # A stamped approval only holds while the plan is unchanged.
+                if plan_fingerprint.status(qfile.parent) == "changed":
+                    continue
                 return True
         except Exception:
             continue
@@ -797,7 +802,9 @@ def hook_plan_approval_guard(root: Path, file_path: str) -> Optional[str]:
     return (
         f"Code Generation Plan Approval required before editing `{rel.as_posix()}`. "
         f"Write `code-generation-plan.md` and record `[Answer]: Approve Plan` in "
-        f"`code-generation-questions.md` after explicit user approval."
+        f"`code-generation-questions.md` after explicit user approval, then run "
+        f"`python3 .agents/hooks/aidlc_cli.py plan stamp` to record the approved plan. "
+        f"If the plan or its test instructions changed after approval, ask for approval again."
     )
 
 

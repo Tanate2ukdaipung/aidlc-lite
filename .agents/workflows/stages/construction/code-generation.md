@@ -208,7 +208,11 @@ Append `DECISION_RECORDED` to `<record>/audit.md`, present the structured
 Plan Approval question (via `.agents/skills/aidlc/question-rendering.md`), and
 **STOP the turn**. Fill `[Answer]:` only after the human explicitly responds
 (`Approve Plan` or `Request Changes`), then append `QUESTION_ANSWERED` (and
-`GATE_APPROVED` on approval) to `<record>/audit.md`.
+`GATE_APPROVED` on approval) to `<record>/audit.md`. On approval, run
+`python3 .agents/hooks/aidlc_cli.py plan stamp` (add `--unit <unit>` for a
+per-Unit plan) so the approved plan and test instructions are fingerprinted. If
+`plan status` later reports `changed`, treat the plan as unapproved: reset
+`[Answer]:` and ask again.
 
 On "Request Changes", revise the plan and unit test instructions as needed,
 reset `[Answer]:` to blank, and present Plan Approval again. Do **not** begin

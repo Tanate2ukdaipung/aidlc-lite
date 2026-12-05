@@ -40,9 +40,12 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 | `--guard-policy <off\|relaxed\|strict>` | Set Guard Policy. Refuse a value lower than the team's locked `Mode: strict`. |
 | `--stage <slug> [--single]` | Jump to `<slug>` in the active workflow (confirm backward jumps and note invalidated downstream artifacts). With `--single`, run that stage in isolation without advancing `Current Stage` in `aidlc-state.md`. |
 | `--phase <name>` | Jump to the first in-scope stage of `ideation`, `inception`, `construction`, or `operation`. |
+| `--project-type <greenfield\|brownfield>` | Set Project Type in `aidlc-state.md` and log `PROJECT_TYPE_CHANGED`. To `brownfield`: re-scan the workspace and run (or un-skip) `reverse-engineering`. To `greenfield`: mark `reverse-engineering` skipped. Typed mid-workflow it applies at once; if code appears in a project recorded as greenfield before Construction, ask once. |
+| `--skip <stage>` / `--add <stage>` | Remove or add one stage in the active plan, update `aidlc-state.md`, log `STAGE_SKIPPED_BY_USER` or `STAGE_ADDED_BY_USER`, and name the way back (`--add <stage>` / `--skip <stage>`) in one line. Refuse initialization stages. Warn once when a later stage `consumes` a required artifact the skipped stage `produces`. Typed with a request (`/aidlc --skip user-stories <request>`) it applies to the new work. |
 | `--new-intent [description]` | Create a fresh intent directory under `aidlc/spaces/<space>/intents/<slug>-<shortid>/` and point `active-intent` to it. |
 | `compose "<task>"` | Load `.agents/skills/aidlc-compose/SKILL.md` to propose a custom stage plan and stop at an approve/edit/reject gate. |
-| `intent [list\|<slug>]` | List intents under `aidlc/spaces/<space>/intents/` or switch `active-intent` to the named intent. |
+| `intent [list [--all]\|<slug>]` | List intents under `aidlc/spaces/<space>/intents/` (archived ones only with `--all`) or switch `active-intent` to the named intent. |
+| `intent archive <slug>` / `intent unarchive <slug>` | Retire or restore an unfinished intent without deleting its record or audit trail: set `- **Archived**: true` (or remove it) in `aidlc-state.md`, append `WORKFLOW_ARCHIVED` / `WORKFLOW_UNARCHIVED` to the audit trail, and if it was the active intent clear `active-intent`. Archived intents are not offered for resume. |
 | `space [list\|<name>]` | List spaces under `aidlc/spaces/` or switch `aidlc/active-space`. |
 | `knowledge <verb>` | Load `.agents/skills/aidlc-knowledge/SKILL.md` to manage team/document knowledge. |
 | Freeform text | Start a new workflow (or ask whether it belongs to the active intent, starts a new intent, or reshapes the current plan). |
@@ -54,7 +57,8 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 ### Step A: Resolve Active Space & Intent
 1. Read `aidlc/active-space` (if missing, treat as `default`).
 2. Read `aidlc/spaces/<space>/intents/active-intent` (if present) and check if `<record>/aidlc-state.md` exists, where `<record>` is `aidlc/spaces/<space>/intents/<active-intent>`.
-3. **If an active unfinished intent already exists** and the user passed a new freeform description (not `--resume` or `--new-intent`), present a structured question (via `question-rendering.md`) asking whether they want to:
+3. **Bare `/aidlc` with no arguments**: if an active unfinished intent exists, carry on with it (the `--resume` behavior) with one line naming where it stands. Do not show a Resume / Redo / Jump / Start Fresh menu. If there is no active intent but unfinished, non-archived intents exist (for example a fresh clone), name the committed work and ask one question to pick it up. If there is none, ask what to work on.
+4. **If an active unfinished intent already exists** and the user passed a new freeform description (not `--resume` or `--new-intent`), present a structured question (via `question-rendering.md`) asking whether they want to:
    - Continue the active workflow (`<active-intent>`)
    - Start a separate new workflow (`--new-intent`)
    - Reshape the current plan (`compose`)

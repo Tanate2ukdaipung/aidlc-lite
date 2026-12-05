@@ -30,6 +30,7 @@ from lib import (  # noqa: E402
     audit_store,
     code_checks,
     documentkb,
+    plan_fingerprint,
     unit_board,
     usage_ledger,
     workspace_sync,
@@ -309,6 +310,33 @@ def cmd_units(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+def _plan_dirs(rec: Path, unit: Optional[str]) -> List[Path]:
+    base = rec / "construction"
+    if unit:
+        base = base / unit
+    return sorted(p.parent for p in base.rglob(plan_fingerprint.PLAN_FILE))
+
+
+def cmd_plan(root: Path, args: argparse.Namespace) -> int:
+    rec = _require_record(root, args)
+    dirs = _plan_dirs(rec, args.unit)
+    if not dirs:
+        print("No code-generation-plan.md found.")
+        return 1
+    worst = 0
+    for d in dirs:
+        rel = d.relative_to(rec).as_posix()
+        if args.plan_verb == "stamp":
+            print(f"{rel}: stamped {plan_fingerprint.stamp(d)[:12]}")
+        elif args.plan_verb == "status":
+            state = plan_fingerprint.status(d)
+            print(f"{rel}: {state}")
+            worst = 1 if state == "changed" else worst
+        else:
+            print(f"{rel}: {plan_fingerprint.compute(d)}")
+    return worst
+
+
 def cmd_usage(root: Path, args: argparse.Namespace) -> int:
     _, _, rec = resolve_space_and_record(root, args.space, args.intent)
     summary = usage_ledger.summarize_usage(root, record_dir=rec)
@@ -390,6 +418,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_dm.add_argument("--json", action="store_true")
 
     # units
+    p_plan = sub.add_parser("plan", help="Code plan fingerprint: stamp at approval, detect changes after")
+    sub_plan = p_plan.add_subparsers(dest="plan_verb", required=True)
+    for verb, text in (("stamp", "Record the approved plan's fingerprint"),
+                       ("status", "Report ok / changed / unstamped (exit 1 when changed)"),
+                       ("show", "Print the current fingerprint")):
+        pv = sub_plan.add_parser(verb, help=text)
+        pv.add_argument("--unit", default=None, help="Limit to one Unit directory")
+
     p_units = sub.add_parser("units", help="Multi-team Construction unit claims, board & worktrees")
     sub_units = p_units.add_subparsers(dest="units_verb", required=True)
     sub_units.add_parser("board", help="Render derived Unit x Stage Markdown progress table")
@@ -432,6 +468,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "workspace": cmd_workspace,
         "docs": cmd_docs,
         "units": cmd_units,
+        "plan": cmd_plan,
         "usage": cmd_usage,
         "statusline": cmd_statusline,
     }

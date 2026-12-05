@@ -21,6 +21,7 @@ Authoritative reference:
 - **Worktree Path**: [empty when not in a worktree]
 - **Bolt Refs**: [empty list or comma-separated bolt slugs]
 - **Practices Affirmed Timestamp**: [ISO 8601 timestamp on affirmation]
+- **Archived**: [omit, or `true` once `/aidlc intent archive` retires the intent]
 
 ## Scope Configuration
 - **Stages to Execute**: [comma-separated stage numbers included in scope]
