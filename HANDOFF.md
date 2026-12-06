@@ -12,8 +12,8 @@
 |---|---|
 | **Current Version** | `0.5.1` |
 | **Upstream Methodology** | AI-DLC `v2.11.5` (pure-Markdown, zero-Bun adaptation) |
-| **Release Tag / Commit** | `v0.5.1` at `b5236c8` (local on `main`; **not yet pushed** to `origin`; Section 7 QA fixes applied) |
-| **Last Pushed Release** | `v0.5.0` at `62b3887` (`origin/main`, PR #1) |
+| **Release Tag / Commit** | `v0.5.1` at `b5236c8` (**published** on GitHub Releases & `origin/main`) |
+| **Last Pushed Release** | `v0.5.1` at `b5236c8` (`https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.5.1`) |
 | **Git Object Format** | `sha256` (GitHub remote: `Tanate2ukdaipung/aidlc-lite`) |
 | **Unit Test Baseline** | `50/50` passing (`python3 -m unittest discover -s .agents/hooks/tests -v`) |
 | **Release Bundle Baseline** | `234` tracked payload files (`python3 scripts/build_release.py --verify`) |
@@ -23,7 +23,7 @@
 
 ## 2. Release History Summary
 
-- **`v0.5.1`** (`b5236c8`, local) — **PoC Mode (`/aidlc-poc`), `v0.5.0` review fixes & QA polish**:
+- **`v0.5.1`** (`b5236c8`, pushed) — **PoC Mode (`/aidlc-poc`), `v0.5.0` review fixes & QA polish**:
   - Added `.agents/skills/aidlc-poc/SKILL.md` shortcut skill.
   - Streamlined `.agents/workflows/scopes/aidlc-poc.md` (all 6 ceremony switches `off`, `skeleton: off`, `review_cap: none`, `runner: true`, PoC Brief contract, `<record>/construction/poc-verdict.md`, mandatory Promote/Archive/Iterate exit gate + `POC_VERDICT` audit event; promoting to `mvp`/`feature` or changing `--scope` re-applies the target scope's frontmatter defaults into **Scope Configuration** while preserving explicit `CEREMONY_CHANGED` overrides and resetting `code-generation`/`build-and-test` to `[ ]`).
   - Fixed pre-`0.5.0` `Plan Approval: off` scope frontmatter fallback and archived-intent bypass in `.agents/hooks/aidlc_hook.py`.
@@ -77,9 +77,9 @@ Verified against a `/tmp` copy of `test-workspace/ai-notebook-v3` (never mutated
 
 ## 5. Pending Actions & Next-Version Candidates
 
-### Immediate (before publishing `v0.5.1`)
-- [x] Run independent second-agent testing pass against `v0.5.1` (`PASS WITH NOTES`; F-1, F-3, F-4, F-5, U-1..U-7 fixed in `0f015b6`; Section 7 F-6 and N-1..N-3 fixed in `b5236c8`).
-- [ ] Push `main` and `v0.5.1` to `origin` (`git push origin main v0.5.1`) when ready to trigger the GitHub Release workflow.
+### Published (`v0.5.1`)
+- [x] Independent second-agent QA passes (`PASS WITH NOTES`; F-1, F-3, F-4, F-5, U-1..U-7 fixed in `0f015b6`; Section 7 F-6 and N-1..N-3 fixed in `b5236c8`).
+- [x] Pushed `main` and `v0.5.1` to `origin` and verified GitHub Release (`aidlc-lite-v0.5.1.tar.gz`, `aidlc-lite-v0.5.1.zip`, `manifest.json`, `SHA256SUMS.txt`).
 
 ### Future Candidates (`v0.5.2` / `v0.6.0`)
 - Greenfield `install.py --uninstall` cleanup (QA **F-2**): remove unmodified shipped `AGENTS.md`/`CLAUDE.md` and prune empty installer-created directories (`.agents/rules/`, `.agents/skills/`, `.claude/`).
