@@ -12,24 +12,25 @@
 |---|---|
 | **Current Version** | `0.5.1` |
 | **Upstream Methodology** | AI-DLC `v2.11.5` (pure-Markdown, zero-Bun adaptation) |
-| **Release Tag / Commit** | `v0.5.1` at `64143bd` (local on `main`; **not yet pushed** to `origin` pending independent testing) |
+| **Release Tag / Commit** | `v0.5.1` at `0f015b6` (local on `main`; **not yet pushed** to `origin`; QA fixes applied) |
 | **Last Pushed Release** | `v0.5.0` at `62b3887` (`origin/main`, PR #1) |
 | **Git Object Format** | `sha256` (GitHub remote: `Tanate2ukdaipung/aidlc-lite`) |
-| **Unit Test Baseline** | `47/47` passing (`python3 -m unittest discover -s .agents/hooks/tests -v`) |
+| **Unit Test Baseline** | `49/49` passing (`python3 -m unittest discover -s .agents/hooks/tests -v`) |
 | **Release Bundle Baseline** | `234` tracked payload files (`python3 scripts/build_release.py --verify`) |
-| **Agent Skills / Protocols** | `44` Agent Skills (`aidlc` + 6 scope shortcuts + 33 stage/utility skills), `14` stage protocol modules, `11` scopes |
+| **Agent Skills / Protocols** | `43` Agent Skills (`aidlc` + 6 scope shortcuts + 36 stage/utility skills), `14` stage protocol modules, `11` scopes |
 
 ---
 
 ## 2. Release History Summary
 
-- **`v0.5.1`** (`64143bd`, local) — **PoC Mode (`/aidlc-poc`) & `v0.5.0` review fixes**:
+- **`v0.5.1`** (`0f015b6`, local) — **PoC Mode (`/aidlc-poc`), `v0.5.0` review fixes & QA polish**:
   - Added `.agents/skills/aidlc-poc/SKILL.md` shortcut skill.
-  - Streamlined `.agents/workflows/scopes/aidlc-poc.md` (all 6 ceremony switches `off`, `skeleton: off`, `review_cap: none`, `runner: true`, PoC Brief contract, mandatory Promote/Archive/Iterate exit gate + `POC_VERDICT` audit event).
-  - Fixed pre-`0.5.0` `Plan Approval: off` scope frontmatter fallback in `.agents/hooks/aidlc_hook.py`.
+  - Streamlined `.agents/workflows/scopes/aidlc-poc.md` (all 6 ceremony switches `off`, `skeleton: off`, `review_cap: none`, `runner: true`, PoC Brief contract, `<record>/construction/poc-verdict.md`, mandatory Promote/Archive/Iterate exit gate + `POC_VERDICT` audit event).
+  - Fixed pre-`0.5.0` `Plan Approval: off` scope frontmatter fallback and archived-intent bypass in `.agents/hooks/aidlc_hook.py`.
   - Fixed archived-intent `statusline` (`[AI-DLC] idle | <mode>`) in `.agents/hooks/lib/usage_ledger.py`.
-  - Aligned `skeleton` between `scope-matrix.md` and all 11 scope files (`poc: off`, `workshop: on`) with drift test in `test_scopes.py`.
-  - Removed internal `UPGRADE-PLAN-v2.11.5.md` and synced skill/protocol counts in `README.md`.
+  - Aligned `skeleton` between `scope-matrix.md` and all 11 scope files (`poc: off`, `workshop: on`) and added skill-count (`43`) & skeleton drift tests in `test_scopes.py`.
+  - Fixed fresh-install `wrote AGENTS.md`/`CLAUDE.md` logging and silent exception handling in `install.py`.
+  - Removed internal `UPGRADE-PLAN-v2.11.5.md` and synced skill (`43`) / protocol (`14`) counts in `README.md`.
 - **`v0.5.0`** (`62b3887`, pushed) — Upstream AI-DLC `v2.11.5` alignment (6 ceremony switches, `plan stamp` fingerprinting, per-intent unit branches, `classic` 18-stage / `workshop` 26-stage / `infra` 15-stage, `workspace add-repo`, 14 protocol modules).
 - **`v0.4.1`** (`dd95511`, pushed) — Fixed cwd-relative hook paths across all 8 harness adapters so `cd <subdir>` never triggers false exit-2 tool blocks; fail-open handling and `install.py --verify` checks.
 - **`v0.4.0`** — Team-scale CLI (`aidlc_cli.py`), concurrent audit shards, unit board worktrees, `documentkb`, usage telemetry & statusline.
@@ -42,7 +43,7 @@
 Run from the repository root (`/Users/tanet/aidlc-lite`):
 
 ```bash
-# 1. Full unit test suite (expect 47/47 OK)
+# 1. Full unit test suite (expect 49/49 OK)
 python3 -m unittest discover -s .agents/hooks/tests -v
 
 # 2. Version parity & handoff integrity check
@@ -60,7 +61,7 @@ Verified against a `/tmp` copy of `test-workspace/ai-notebook-v3` (never mutated
 - `install.py <tmp-copy> --from-archive dist/aidlc-lite-v0.5.1.tar.gz --harness antigravity claude --verify` → `ok`
 - `.agents/skills/aidlc-poc/SKILL.md` installed cleanly; app tests (`PYTHONPATH=src python3 -m unittest discover -s tests`) → `ok`
 - Pre-`0.5.0` `poc` intent (no `- **Plan Approval**:` line) under `strict` mode → allowed (`rc=0`) via scope fallback
-- `- **Archived**: true` → `aidlc_cli.py statusline` returns `[AI-DLC] idle | strict`, `session-start` hook returns `{}`
+- `- **Archived**: true` → `aidlc_cli.py statusline` returns `[AI-DLC] idle | strict`, `session-start` hook returns `{}`, and `pre-tool` plan-approval guard returns `rc=0`
 
 ---
 
@@ -77,10 +78,11 @@ Verified against a `/tmp` copy of `test-workspace/ai-notebook-v3` (never mutated
 ## 5. Pending Actions & Next-Version Candidates
 
 ### Immediate (before publishing `v0.5.1`)
-- [ ] Run independent second-agent testing pass against `v0.5.1` (`python3 scripts/release_handoff.py --test-prompt`).
-- [ ] After testing passes, push `main` and `v0.5.1` to `origin` (`git push origin main v0.5.1`) to trigger the GitHub Release workflow.
+- [x] Run independent second-agent testing pass against `v0.5.1` (`PASS WITH NOTES`; F-1, F-3, F-4, F-5, U-1..U-7 fixed in `0f015b6`).
+- [ ] Push `main` and `v0.5.1` to `origin` (`git push origin main v0.5.1`) when ready to trigger the GitHub Release workflow.
 
 ### Future Candidates (`v0.5.2` / `v0.6.0`)
-- Optional `aidlc_cli.py poc promote <slug> --to mvp|feature` helper to automate copying a PoC's `intent-brief.md` + `POC_VERDICT` context into a follow-up `mvp`/`feature` intent.
+- Greenfield `install.py --uninstall` cleanup (QA **F-2**): remove unmodified shipped `AGENTS.md`/`CLAUDE.md` and prune empty installer-created directories (`.agents/rules/`, `.agents/skills/`, `.claude/`).
+- Optional `aidlc_cli.py poc promote <slug> --to mvp|feature` helper to automate copying a PoC's `intent.md` + `construction/poc-verdict.md` context into a follow-up `mvp`/`feature` intent.
 - Additional scope shortcut skills if requested (`/aidlc-refactor`, `/aidlc-infra`, `/aidlc-workshop`).
 - Periodic upstream tracking against `awslabs/aidlc-workflows` releases beyond `v2.11.5`.
