@@ -517,6 +517,13 @@ class TestV040TeamScaleModules(unittest.TestCase):
         self.assertEqual(r_sl1.returncode, 0)
         self.assertIn("22.0k tok (~$", r_sl1.stdout)
 
+        # Archived intent renders as idle in statusline
+        st_path = self.record / "aidlc-state.md"
+        st_path.write_text(st_path.read_text(encoding="utf-8") + "- **Archived**: true\n", encoding="utf-8")
+        r_sl_arch = run_cli(self.tmp, "statusline")
+        self.assertEqual(r_sl_arch.returncode, 0)
+        self.assertEqual(r_sl_arch.stdout.strip(), "[AI-DLC] idle | advisory")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,7 +22,7 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 
 | Flag / Command | Action |
 |---|---|
-| `--version` | Print `AI-DLC Lite v0.5.0 (AI-DLC v2.11.5 methodology — pure Markdown + optional Python 3 universal hooks & team CLI)` and stop. |
+| `--version` | Print `AI-DLC Lite v0.5.1 (AI-DLC v2.11.5 methodology — pure Markdown + optional Python 3 universal hooks & team CLI)` and stop. |
 | `--help` | Print the command table, the 11 scopes from `.agents/workflows/scope-matrix.md`, and stop. |
 | `--doctor` | Run the **Workspace Doctor** check (Section 7 below) and stop. |
 | `--status` | Read `<record>/aidlc-state.md` and report active space, active intent, scope, depth, test strategy, completed/pending stages, and next step. Stop. |
@@ -163,7 +163,9 @@ Before marking the stage `[?]` and presenting the approval gate:
   2. Mark stage `[x]` in `aidlc-state.md`, update `Completed` count, `Last Completed Stage`, and `Next Stage`.
   3. Append `GATE_APPROVED` and `STAGE_COMPLETED` to `audit.md`.
   4. If crossing a phase boundary, update `Phase Progress` and append `PHASE_COMPLETED` + `PHASE_STARTED`.
-  5. If no more `EXECUTE` stages remain, mark `Status: Completed`, append `WORKFLOW_COMPLETED`, present a clean completion summary with all key artifact paths, and stop.
+  5. If no more `EXECUTE` stages remain:
+     - When the active scope is **`poc`**, present the **PoC Verdict & Exit Decision** per `.agents/workflows/scopes/aidlc-poc.md` (`Promote to mvp`, `Promote to feature`, `Archive spike`, or `Iterate spike`) via `question-rendering.md`, log `POC_VERDICT` in `audit.md`, and act on the user's choice (`--scope mvp|feature`, `intent archive`, or loop back).
+     - Otherwise, mark `Status: Completed`, append `WORKFLOW_COMPLETED`, present a clean completion summary with all key artifact paths, and stop.
   6. Otherwise proceed to the next in-scope stage.
 
 ---

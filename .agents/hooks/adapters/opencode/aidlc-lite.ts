@@ -1,4 +1,4 @@
-// AI-DLC Lite v0.5.0 — OpenCode plugin adapter
+// AI-DLC Lite v0.5.1 — OpenCode plugin adapter
 // Thin shim forwarding OpenCode lifecycle events to .agents/hooks/aidlc_hook.py (Python 3 stdlib, zero Bun).
 
 import { spawnSync } from "node:child_process";

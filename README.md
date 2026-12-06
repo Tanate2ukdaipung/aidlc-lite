@@ -48,7 +48,7 @@ aidlc-lite/
 │   ├── rules/                       # Always-on methodology & layered memory rules
 │   │   ├── aidlc-core.md
 │   │   └── aidlc-memory.md
-│   ├── skills/                      # 43 Agent Skills (zero bun)
+│   ├── skills/                      # 44 Agent Skills (zero bun)
 │   │   ├── aidlc/                   # Main orchestrator + universal question-rendering annex
 │   │   ├── aidlc-init/              # Workspace init runner
 │   │   ├── aidlc-compose/           # Adaptive workflow composer
@@ -56,13 +56,13 @@ aidlc-lite/
 │   │   ├── aidlc-session-cost/      # Session & artifact metrics summary
 │   │   ├── aidlc-replay/            # Audit trail walkthrough
 │   │   ├── aidlc-outcomes-pack/     # Executive OUTCOMES.md generator
-│   │   ├── aidlc-{express,feature,bugfix,mvp,security-patch}/
+│   │   ├── aidlc-{poc,express,feature,bugfix,mvp,security-patch}/
 │   │   └── aidlc-<stage>/           # 30 isolated single-stage runners
 │   └── workflows/                   # Full v2.11.5 pure-Markdown methodology
 │       ├── conductor.md             # Execution quality craft
 │       ├── scope-matrix.md          # Authoritative 11-scope × 33-stage table
 │       ├── scopes/                  # 11 scope definitions
-│       ├── protocols/               # 8 stage protocol modules
+│       ├── protocols/               # 14 stage protocol modules
 │       ├── stages/                  # 33 stage workflows (initialization, ideation, inception, construction, operation)
 │       ├── agents/                  # 14 domain-expert & reviewer personas
 │       ├── knowledge/               # 59 methodology & agent reference guides
@@ -81,19 +81,19 @@ aidlc-lite/
 Open your target project repo in **Antigravity, Claude Code, Codex, Cursor, Copilot, Kiro, or OpenCode** and paste:
 
 ```markdown
-Install AI-DLC Lite v0.5.0 from https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.5.0 into this repo:
-1. Download `aidlc-lite-v0.5.0.tar.gz` and `SHA256SUMS.txt` into `/tmp/aidlc-lite-install`.
+Install AI-DLC Lite v0.5.1 from https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.5.1 into this repo:
+1. Download `aidlc-lite-v0.5.1.tar.gz` and `SHA256SUMS.txt` into `/tmp/aidlc-lite-install`.
 2. Verify the SHA-256 checksum against `SHA256SUMS.txt` (`shasum -a 256 -c` / `sha256sum -c`).
 3. Extract and run:
-   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.5.0/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.5.0.tar.gz --harness <antigravity|claude|codex|cursor|copilot|kiro-ide|kiro-cli|opencode> --mode advisory --verify`
+   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.5.1/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.5.1.tar.gz --harness <antigravity|claude|codex|cursor|copilot|kiro-ide|kiro-cli|opencode> --mode advisory --verify`
 4. Delete `/tmp/aidlc-lite-install` and show `git status --short` (do not commit yet).
 ```
 
 ### Option B — Install From GitHub Release in Your Terminal
 
 ```bash
-# 1. Download & verify the v0.5.0 release bundle, then install into the current repo:
-VERSION="v0.5.0" && TMP_DIR="$(mktemp -d)"
+# 1. Download & verify the v0.5.1 release bundle, then install into the current repo:
+VERSION="v0.5.1" && TMP_DIR="$(mktemp -d)"
 curl -fsSL "https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/${VERSION}/aidlc-lite-${VERSION}.tar.gz" -o "${TMP_DIR}/aidlc-lite-${VERSION}.tar.gz"
 curl -fsSL "https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/${VERSION}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt"
 (cd "${TMP_DIR}" && grep "aidlc-lite-${VERSION}.tar.gz" SHA256SUMS.txt | shasum -a 256 -c -)
@@ -101,8 +101,8 @@ tar -xzf "${TMP_DIR}/aidlc-lite-${VERSION}.tar.gz" -C "${TMP_DIR}"
 python3 "${TMP_DIR}/aidlc-lite-${VERSION}/install.py" . --harness antigravity --mode advisory --verify
 rm -rf "${TMP_DIR}"
 
-# 2. Or quick pinned one-liner from the v0.5.0 release tag:
-AIDLC_REF="v0.5.0" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.5.0/install.sh \
+# 2. Or quick pinned one-liner from the v0.5.1 release tag:
+AIDLC_REF="v0.5.1" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.5.1/install.sh \
   | bash -s -- /path/to/your-repo --verify
 
 # 3. Preview without writing (`--dry-run`) or cleanly uninstall (`--uninstall`, preserves `aidlc/`):
@@ -113,7 +113,7 @@ python3 install.py /path/to/your-repo --uninstall
 ### Build a Local Release Bundle (`dist/`)
 
 ```bash
-# Generates deterministic dist/aidlc-lite-v0.5.0.{tar.gz,zip}, SHA256SUMS.txt, and manifest.json
+# Generates deterministic dist/aidlc-lite-v0.5.1.{tar.gz,zip}, SHA256SUMS.txt, and manifest.json
 # and verifies greenfield + brownfield archive installs automatically:
 python3 scripts/build_release.py --verify
 ```
@@ -129,7 +129,7 @@ python3 scripts/build_release.py --verify
    - `/aidlc --status` / `/aidlc --resume` — Check progress or resume across sessions.
    - `/aidlc-<stage>` — Run any individual stage in isolation (e.g., `/aidlc-requirements-analysis`, `/aidlc-domain-design`).
 
-## Optional Universal Hooks & Team-Scale CLI (`v0.5.0` — Python 3 Stdlib, Zero Bun)
+## Optional Universal Hooks & Team-Scale CLI (`v0.5.1` — Python 3 Stdlib, Zero Bun)
 
 AI-DLC Lite works 100% as pure Markdown (`v0.1.0`), and ships **10 lightweight, advisory-by-default hooks** plus a **unified zero-Bun CLI** written purely in **Python 3 stdlib** (`.agents/hooks/aidlc_hook.py`, `.agents/hooks/aidlc_cli.py`, `.agents/hooks/lib/` — zero Bun, zero `npm`/`pip` packages, zero `~/.kiro/settings/permissions.yaml` edits).
 

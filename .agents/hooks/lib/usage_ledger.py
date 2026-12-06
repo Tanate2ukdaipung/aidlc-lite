@@ -358,7 +358,7 @@ def _read_hook_mode(root: Path) -> str:
 def _parse_state_brief(state_path: Path) -> Dict[str, Any]:
     text = state_path.read_text(encoding="utf-8", errors="ignore")
     fields: Dict[str, str] = {}
-    for key in ("Scope", "Current Stage", "Current Phase", "Status"):
+    for key in ("Scope", "Current Stage", "Current Phase", "Status", "Archived"):
         m = re.search(rf"(?mi)^\s*[-*]\s*\*\*{re.escape(key)}\*\*\s*:\s*(.+)$", text)
         if m:
             fields[key] = m.group(1).strip().strip("`")
@@ -391,6 +391,8 @@ def render_statusline(root: Path) -> str:
     progress = ""
     if state_path.is_file():
         parsed = _parse_state_brief(state_path)
+        if parsed["fields"].get("Archived", "").strip().lower() == "true":
+            return f"[AI-DLC] idle | {mode}"
         scope = parsed["fields"].get("Scope", "?")
         stage = parsed["fields"].get("Current Stage", "?")
         if parsed["total"] > 0:

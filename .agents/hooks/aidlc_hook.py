@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI-DLC Lite v0.5.0 — Universal Cross-Harness Hook Core (Python 3 stdlib only).
+AI-DLC Lite v0.5.1 — Universal Cross-Harness Hook Core (Python 3 stdlib only).
 
 Zero external dependencies (no Bun, no pip packages, no jq).
 Supports 8 industry agent harnesses:
@@ -773,6 +773,24 @@ def has_approved_code_gen_plan(record_dir: Path) -> bool:
     return False
 
 
+def _scope_frontmatter_value(root: Path, scope: str, key: str) -> Optional[str]:
+    slug = re.sub(r"[^a-z0-9-]+", "", scope.strip().lower())
+    if not slug:
+        return None
+    scope_file = root / ".agents" / "workflows" / "scopes" / f"aidlc-{slug}.md"
+    if not scope_file.is_file():
+        return None
+    try:
+        text = scope_file.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return None
+    fm = re.match(r"---\r?\n(.*?)\r?\n---\r?\n", text, re.DOTALL)
+    if not fm:
+        return None
+    m = re.search(rf"^{re.escape(key)}:\s*(.+?)\s*$", fm.group(1), re.MULTILINE)
+    return m.group(1).strip().strip("\"'") if m else None
+
+
 def hook_plan_approval_guard(root: Path, file_path: str) -> Optional[str]:
     if not file_path:
         return None
@@ -792,8 +810,12 @@ def hook_plan_approval_guard(root: Path, file_path: str) -> Optional[str]:
         return None
 
     # Scopes such as express and poc set `Plan Approval: off`: the plan is shown
-    # in one line and the build starts, so the guard stands aside.
-    if state_fields.get("Plan Approval", "on").strip().lower() == "off":
+    # in one line and the build starts, so the guard stands aside. For pre-0.5.0
+    # intents without ceremony fields in aidlc-state.md, fall back to the scope's frontmatter.
+    plan_approval = state_fields.get("Plan Approval", "").strip().lower()
+    if not plan_approval:
+        plan_approval = (_scope_frontmatter_value(root, state_fields.get("Scope", ""), "plan_approval") or "on").lower()
+    if plan_approval == "off":
         return None
 
     if has_approved_code_gen_plan(record_dir):

@@ -15,7 +15,7 @@ leak into a release bundle.
 Usage:
   python3 scripts/build_release.py
   python3 scripts/build_release.py --verify
-  python3 scripts/build_release.py --output-dir /tmp/out --version 0.5.0
+  python3 scripts/build_release.py --output-dir /tmp/out --version 0.5.1
 """
 
 from __future__ import annotations
@@ -74,7 +74,7 @@ def read_version(root: Path) -> str:
                 return ver.strip()
         except Exception:
             pass
-    return "0.5.0"
+    return "0.5.1"
 
 
 def git_metadata(root: Path) -> Tuple[str, int]:

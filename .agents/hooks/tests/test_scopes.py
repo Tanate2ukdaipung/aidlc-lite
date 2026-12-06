@@ -14,7 +14,7 @@ EXPECTED_STAGES = {
 EXPECTED_CEREMONY = {
     "express": ("off", "off", "off", "off", "off", "off"),
     "bugfix": ("off", "on", "off", "off", "on", "off"),
-    "poc": ("off", "on", "on", "on", "off", "off"),
+    "poc": ("off", "off", "off", "off", "off", "off"),
     "classic": ("off", "on", "on", "off", "on", "off"),
     "enterprise": ("strict", "on", "on", "on", "on", "on"),
 }
@@ -68,6 +68,20 @@ class TestScopes(unittest.TestCase):
         text = (WORKFLOWS / "knowledge" / "aidlc-shared" / "state-template.md").read_text(encoding="utf-8")
         for label in ("Guard Policy", "Sensors", "Learnings", "Summary Confirmation", "Plan Approval", "Collaborators"):
             self.assertIn(f"**{label}**", text)
+
+    def test_scope_skeleton_matches_matrix_and_poc_skill_exists(self) -> None:
+        matrix = (WORKFLOWS / "scope-matrix.md").read_text(encoding="utf-8")
+        for name in COLUMNS:
+            m = re.search(rf"\| `{re.escape(name)}` \| \w+ \| (on|off) \| \d+ \|", matrix)
+            self.assertIsNotNone(m, name)
+            fm = frontmatter(WORKFLOWS / "scopes" / f"aidlc-{name}.md")
+            self.assertEqual(fm.get("skeleton"), m.group(1), f"skeleton mismatch for {name}")
+        poc_skill = REPO_ROOT / ".agents" / "skills" / "aidlc-poc" / "SKILL.md"
+        self.assertTrue(poc_skill.is_file(), "Missing /aidlc-poc shortcut skill")
+        poc_text = poc_skill.read_text(encoding="utf-8")
+        self.assertIn("aidlc-poc.md", poc_text)
+        self.assertIn("Promote", poc_text)
+        self.assertIn("Archive", poc_text)
 
 
 if __name__ == "__main__":

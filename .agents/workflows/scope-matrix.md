@@ -14,7 +14,7 @@ This matrix replaces the compiled `stage-graph.json` and `scope-grid.json` from 
 | `infra` | Standard | on | 15 | Infrastructure, IaC, and operational environment changes |
 | `mvp` | Standard | on | 23 | Lean end-to-end product launch |
 | `classic` | Standard | off | 18 | Inception → Construction through Build and Test (skips Ideation, CI Pipeline and Operation) |
-| `workshop` | Standard | off | 26 | Guided hands-on learning / workshop build |
+| `workshop` | Standard | on | 26 | Guided hands-on learning / workshop build |
 | `feature` | Standard | on | 33 | Full-lifecycle feature delivery at Standard depth (default fallback) |
 | `enterprise` | Comprehensive | on | 33 | Full-lifecycle delivery at Comprehensive depth with full governance |
 

@@ -1025,6 +1025,39 @@ class TestAidlcLiteHooks(unittest.TestCase):
         # Antigravity enabled: false still preserved across install.py upgrade!
         self.assertFalse(json.loads(agy_file.read_text(encoding="utf-8"))["aidlc-lite"]["enabled"])
 
+    def test_pre_050_poc_intent_falls_back_to_scope_frontmatter_for_plan_approval(self) -> None:
+        # Pre-0.5.0 poc intent has NO `- **Plan Approval**:` line in aidlc-state.md,
+        # but the repo has `.agents/workflows/scopes/aidlc-poc.md` with `plan_approval: off`.
+        shutil.copytree(REPO_ROOT / ".agents" / "workflows" / "scopes", self.tmp / ".agents" / "workflows" / "scopes")
+        state_file = self.record / "aidlc-state.md"
+        state_file.write_text(
+            state_file.read_text(encoding="utf-8").replace("- **Scope**: express", "- **Scope**: poc"),
+            encoding="utf-8",
+        )
+        src_file = self.tmp / "src" / "spike.py"
+        code, out, _ = invoke_hook(
+            "claude",
+            "pre-tool",
+            {"cwd": str(self.tmp), "tool_name": "Write", "tool_input": {"file_path": str(src_file)}},
+            env_extra={"AIDLC_HOOK_MODE": "strict"},
+        )
+        self.assertEqual(code, 0, f"Pre-0.5.0 poc intent should honor scope plan_approval: off, got {out}")
+        self.assertEqual(out, {})
+
+        # Explicit `- **Plan Approval**: on` in aidlc-state.md still overrides scope default `off`
+        state_file.write_text(
+            state_file.read_text(encoding="utf-8") + "- **Plan Approval**: on\n",
+            encoding="utf-8",
+        )
+        code_on, out_on, _ = invoke_hook(
+            "claude",
+            "pre-tool",
+            {"cwd": str(self.tmp), "tool_name": "Write", "tool_input": {"file_path": str(src_file)}},
+            env_extra={"AIDLC_HOOK_MODE": "strict"},
+        )
+        self.assertEqual(code_on, 2)
+        self.assertEqual(out_on.get("decision"), "block")
+
 
 if __name__ == "__main__":
     unittest.main()

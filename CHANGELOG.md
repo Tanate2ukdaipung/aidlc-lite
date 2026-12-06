@@ -2,6 +2,20 @@
 
 All notable changes to **AI-DLC Lite** are documented in this file.
 
+## [0.5.1] - 2026-12-06
+
+### Added
+- **PoC Mode (`/aidlc-poc`)**:
+  - New `.agents/skills/aidlc-poc/SKILL.md` shortcut skill (alongside `/aidlc-express`, `/aidlc-bugfix`, `/aidlc-mvp`, `/aidlc-feature`, `/aidlc-security-patch`).
+  - Streamlined `.agents/workflows/scopes/aidlc-poc.md` with ultra-light ceremony (`guard_policy`, `sensors`, `learnings`, `summary_confirmation`, `plan_approval`, and `collaborators` all `off`; `review_cap: none`; `skeleton: off`; `runner: true`), keeping human approval gates and the audit trail active.
+  - Added the **PoC Mode Contract**: concise **PoC Brief** (hypothesis, pass/fail success criteria, throwaway boundaries, optional time-box) in `intent-capture`, fast runnable build & smoke verification, and a mandatory **PoC Verdict & Exit Decision** (`Promote to mvp`, `Promote to feature`, `Archive spike`, or `Iterate spike`) wired into `.agents/skills/aidlc/SKILL.md` and `audit-format.md` (`POC_VERDICT`).
+
+### Fixed
+- **Pre-`0.5.0` `Plan Approval: off` scope fallback** in `.agents/hooks/aidlc_hook.py`: when a pre-`0.5.0` `aidlc-state.md` omits `- **Plan Approval**:`, `hook_plan_approval_guard()` now reads `plan_approval` from `.agents/workflows/scopes/aidlc-<scope>.md` so legacy `poc` and `express` intents match `.agents/rules/aidlc-core.md` §9.
+- **Archived intent statusline** in `.agents/hooks/lib/usage_ledger.py`: `aidlc_cli.py statusline` now returns `[AI-DLC] idle | <mode>` when the active intent is marked `- **Archived**: true`, matching `session-start` hook behavior.
+- **Scope skeleton consistency**: aligned `aidlc-poc.md` (`skeleton: off`) and `scope-matrix.md` (`workshop` `Skeleton: on`) and added a drift check in `test_scopes.py` verifying `skeleton` across all 11 scopes plus `/aidlc-poc` skill presence.
+- **Repo cleanup**: removed internal `UPGRADE-PLAN-v2.11.5.md` from the repository root and fixed protocol/skill counts in `README.md`.
+
 ## [0.5.0] - 2026-12-05
 
 Aligns the methodology with upstream **AI-DLC v2.11.5** (from v2.7.0). Engine-only upstream features (compiled stage graph and receipts, native `aidlc` binary and installer, plugin system, swarm/wave dispatch, reviewer-scope enforcement) are intentionally not ported.

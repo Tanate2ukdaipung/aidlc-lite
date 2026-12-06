@@ -1,6 +1,6 @@
 {
   "name": "aidlc-lite-hooks",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "AI-DLC Lite universal Python 3 hooks for Kiro CLI (advisory default, strict opt-in).",
   "hooks": {
     "agentSpawn": [

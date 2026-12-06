@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI-DLC Lite v0.5.0 — Unified Zero-Bun Team-Scale Utility CLI (Python 3 stdlib).
+AI-DLC Lite v0.5.1 — Unified Zero-Bun Team-Scale Utility CLI (Python 3 stdlib).
 
 Subcommands:
   audit       replay | count                     (#1 Per-clone audit shards)
@@ -373,7 +373,7 @@ def cmd_statusline(root: Path, _args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="aidlc_cli.py",
-        description="AI-DLC Lite v0.5.0 — Unified Zero-Bun Team-Scale Utility CLI",
+        description="AI-DLC Lite v0.5.1 — Unified Zero-Bun Team-Scale Utility CLI",
     )
     parser.add_argument("--root", help="Workspace root override (auto-detected by default)")
     parser.add_argument("--space", help="Space override (defaults to aidlc/active-space or `default`)")
