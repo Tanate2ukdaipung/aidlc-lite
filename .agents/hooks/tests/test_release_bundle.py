@@ -143,6 +143,11 @@ class TestReleaseBundleAndInstaller(unittest.TestCase):
         self.assertEqual(r_un.returncode, 0, r_un.stderr)
         self.assertFalse((target / ".agents" / "hooks").exists())
         self.assertFalse((target / ".agents" / "workflows").exists())
+        # F-2: greenfield uninstall cleans unmodified shipped AGENTS.md/CLAUDE.md and empty dirs
+        self.assertFalse((target / "AGENTS.md").exists())
+        self.assertFalse((target / "CLAUDE.md").exists())
+        self.assertFalse((target / ".agents").exists())
+        self.assertFalse((target / ".claude").exists())
         self.assertTrue((target / "aidlc" / "spaces" / "default" / "memory" / "org.md").is_file())
 
     def test_install_brownfield_preserves_user_files_and_is_idempotent(self) -> None:

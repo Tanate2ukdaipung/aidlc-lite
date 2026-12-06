@@ -41,6 +41,7 @@ deduplicate timestamp fields produced by older versions.
 | `WORKFLOW_ARCHIVED` / `WORKFLOW_UNARCHIVED` | An intent was retired or restored | Timestamp | `/aidlc intent archive` / `unarchive` |
 | `REPO_ADDED` | A repo joined the work | Timestamp, Repo, Reason | `aidlc_cli.py workspace add-repo` |
 | `POC_VERDICT` | PoC spike reached its exit decision (`Proven` / `Disproven` / `Inconclusive`, plus Promote / Archive / Iterate choice) | Timestamp, Verdict, Action | `/aidlc-poc` / `poc` exit gate |
+| `DECISION_PROMOTED` | Stable repo-wide decision from `<record>/decisions.md` promoted into `aidlc/spaces/<space>/memory/project.md` | Timestamp, Decision ID, Summary | Workflow completion |
 
 
 ### Phase Lifecycle (4 events)

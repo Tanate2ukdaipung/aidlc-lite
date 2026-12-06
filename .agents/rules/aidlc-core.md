@@ -46,6 +46,7 @@ All workflow bookkeeping is plain Markdown updated directly with native file too
 - **State File**: `<record>/aidlc-state.md` — tracks project info, scope, depth, test strategy, phase status, stage checkboxes (`[ ]` pending, `[-]` in-progress, `[?]` awaiting approval, `[R]` revising, `[x]` completed, `[S]` skipped), and resume point. Follow `.agents/workflows/knowledge/aidlc-shared/state-template.md`.
 - **Audit Trail**: `<record>/audit.md` — append-only chronological log of lifecycle events (`WORKFLOW_STARTED`, `PHASE_STARTED`, `STAGE_STARTED`, `DECISION_RECORDED`, `QUESTION_ANSWERED`, `STAGE_AWAITING_APPROVAL`, `GATE_APPROVED`, `STAGE_REVISING`, `STAGE_COMPLETED`, `STAGE_SKIPPED`, `STAGE_JUMPED`, `WORKFLOW_PARKED`, `WORKFLOW_COMPLETED`, etc.) following `.agents/workflows/knowledge/aidlc-shared/audit-format.md`.
 - **Stage Diary**: `<record>/<phase>/<stage>/memory.md` — created from `.agents/workflows/knowledge/aidlc-shared/memory-template.md` when a stage starts. Append timestamped bullets under `## Interpretations`, `## Deviations`, `## Tradeoffs`, and `## Open questions` as they arise.
+- **Rolling Brief & Decision Ledger**: `<record>/brief.md` (<= 35 lines, from `brief-template.md`) and `<record>/decisions.md` (from `decisions-template.md`) — created at initialization and updated after each stage so downstream stages read the compact capsule first, drill into only needed `consumes:` sections, and never re-ask settled decisions.
 
 ## 5. Advisory Quality Checks (No Strict Hooks)
 

@@ -81,19 +81,19 @@ aidlc-lite/
 Open your target project repo in **Antigravity, Claude Code, Codex, Cursor, Copilot, Kiro, or OpenCode** and paste:
 
 ```markdown
-Install AI-DLC Lite v0.5.1 from https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.5.1 into this repo:
-1. Download `aidlc-lite-v0.5.1.tar.gz` and `SHA256SUMS.txt` into `/tmp/aidlc-lite-install`.
+Install AI-DLC Lite v0.6.0 from https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.6.0 into this repo:
+1. Download `aidlc-lite-v0.6.0.tar.gz` and `SHA256SUMS.txt` into `/tmp/aidlc-lite-install`.
 2. Verify the SHA-256 checksum against `SHA256SUMS.txt` (`shasum -a 256 -c` / `sha256sum -c`).
 3. Extract and run:
-   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.5.1/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.5.1.tar.gz --harness <antigravity|claude|codex|cursor|copilot|kiro-ide|kiro-cli|opencode> --mode advisory --verify`
+   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.6.0/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.6.0.tar.gz --harness <antigravity|claude|codex|cursor|copilot|kiro-ide|kiro-cli|opencode> --mode advisory --verify`
 4. Delete `/tmp/aidlc-lite-install` and show `git status --short` (do not commit yet).
 ```
 
 ### Option B — Install From GitHub Release in Your Terminal
 
 ```bash
-# 1. Download & verify the v0.5.1 release bundle, then install into the current repo:
-VERSION="v0.5.1" && TMP_DIR="$(mktemp -d)"
+# 1. Download & verify the v0.6.0 release bundle, then install into the current repo:
+VERSION="v0.6.0" && TMP_DIR="$(mktemp -d)"
 curl -fsSL "https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/${VERSION}/aidlc-lite-${VERSION}.tar.gz" -o "${TMP_DIR}/aidlc-lite-${VERSION}.tar.gz"
 curl -fsSL "https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/${VERSION}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt"
 (cd "${TMP_DIR}" && grep "aidlc-lite-${VERSION}.tar.gz" SHA256SUMS.txt | shasum -a 256 -c -)
@@ -101,8 +101,8 @@ tar -xzf "${TMP_DIR}/aidlc-lite-${VERSION}.tar.gz" -C "${TMP_DIR}"
 python3 "${TMP_DIR}/aidlc-lite-${VERSION}/install.py" . --harness antigravity --mode advisory --verify
 rm -rf "${TMP_DIR}"
 
-# 2. Or quick pinned one-liner from the v0.5.1 release tag:
-AIDLC_REF="v0.5.1" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.5.1/install.sh \
+# 2. Or quick pinned one-liner from the v0.6.0 release tag:
+AIDLC_REF="v0.6.0" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.6.0/install.sh \
   | bash -s -- /path/to/your-repo --verify
 
 # 3. Preview without writing (`--dry-run`) or cleanly uninstall (`--uninstall`, preserves `aidlc/`):
@@ -113,7 +113,7 @@ python3 install.py /path/to/your-repo --uninstall
 ### Build a Local Release Bundle (`dist/`)
 
 ```bash
-# Generates deterministic dist/aidlc-lite-v0.5.1.{tar.gz,zip}, SHA256SUMS.txt, and manifest.json
+# Generates deterministic dist/aidlc-lite-v0.6.0.{tar.gz,zip}, SHA256SUMS.txt, and manifest.json
 # and verifies greenfield + brownfield archive installs automatically:
 python3 scripts/build_release.py --verify
 ```
@@ -129,7 +129,7 @@ python3 scripts/build_release.py --verify
    - `/aidlc --status` / `/aidlc --resume` — Check progress or resume across sessions.
    - `/aidlc-<stage>` — Run any individual stage in isolation (e.g., `/aidlc-requirements-analysis`, `/aidlc-domain-design`).
 
-## Optional Universal Hooks & Team-Scale CLI (`v0.5.1` — Python 3 Stdlib, Zero Bun)
+## Optional Universal Hooks & Team-Scale CLI (`v0.6.0` — Python 3 Stdlib, Zero Bun)
 
 AI-DLC Lite works 100% as pure Markdown (`v0.1.0`), and ships **10 lightweight, advisory-by-default hooks** plus a **unified zero-Bun CLI** written purely in **Python 3 stdlib** (`.agents/hooks/aidlc_hook.py`, `.agents/hooks/aidlc_cli.py`, `.agents/hooks/lib/` — zero Bun, zero `npm`/`pip` packages, zero `~/.kiro/settings/permissions.yaml` edits).
 
@@ -151,13 +151,15 @@ AI-DLC Lite works 100% as pure Markdown (`v0.1.0`), and ships **10 lightweight, 
 | Command | Purpose |
 |---|---|
 | `aidlc_cli.py audit replay [--limit N]` / `audit count` | Chronological merged reader across legacy `audit.md` + all per-clone `audit/*.md` shards |
+| `aidlc_cli.py check <stage> [--json]` | 0-token deterministic pre-gate check (`produces:`, unfilled `[Answer]:`/`TBD`/`TODO`/`{{...}}`, broken relative links, `traceability.json`, and unconfirmed `[ASSUMED]` decisions) |
 | `aidlc_cli.py checks [--file PATH]` | Auto-detected project-wide linters & type-checkers (`py_compile`, `ruff`, `mypy`, `pyright`, `biome`, `eslint`, `tsc`, `go vet`, `cargo check`) |
+| `aidlc_cli.py context-pack [--phase P]` | Compact digest of only non-empty memory rules (skipping unmodified template stubs) + `<record>/brief.md` + `<record>/decisions.md` |
 | `aidlc_cli.py workspace add-repo <name> [--url] [--reason]` | Add one sibling repo to `aidlc/repos.json`, clone it with your own git, and sync `.gitignore` / `.code-workspace` (an address must come from you) |
 | `aidlc_cli.py plan stamp\|status\|show [--unit U]` | Fingerprint the approved code plan; a plan changed after approval needs approval again (`status` exits 1 on `changed`) |
 | `aidlc_cli.py workspace sync` / `workspace doctor` | Multi-repo `aidlc/repos.json` clone sync, managed `.gitignore` `/<repo>/` entries, `.code-workspace`, and per-repo CodeKB health |
 | `aidlc_cli.py docs onboard\|sync\|list\|show\|associate\|dissociate\|summarize` | Zero-dep DocumentKB (UTF-8 + pure-stdlib `.docx` + optional `pdftotext` for `.pdf`), strict `UNTRUSTED DATA` boundary, SHA-256 summary guard |
 | `aidlc_cli.py units board\|claim\|release\|merge` | Multi-team Construction unit claims (`units-claims.json`), derived `Unit × Stage` board, and scoped `git worktree` helper (branches are `aidlc/<intent>/<unit>`) |
-| `aidlc_cli.py usage [--json]` | Merged audit activity + optional token/cost rollup (using editable `.agents/hooks/model-rates.json`) |
+| `aidlc_cli.py usage [--by-phase] [--json]` | Merged audit activity + optional token/cost rollup (`--by-phase` splits Planning vs Building, with artifact-size proxy fallback when transcripts are unavailable) |
 | `aidlc_cli.py statusline` | Compact 1-line terminal bar (`[AI-DLC] <intent> \| <scope> \| <stage> (<done>/<total>) \| <mode>`) |
 
 ### Enable Hooks for Your Harness (8 Supported Harnesses)

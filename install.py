@@ -14,7 +14,7 @@ Non-destructive guarantees:
 Usage:
   python3 install.py /path/to/target-repo
   python3 install.py /path/to/target-repo --harness antigravity claude --mode advisory --verify
-  python3 install.py --from-archive dist/aidlc-lite-v0.5.1.tar.gz /path/to/target-repo
+  python3 install.py --from-archive dist/aidlc-lite-v0.6.0.tar.gz /path/to/target-repo
   python3 install.py /path/to/target-repo --dry-run
   python3 install.py /path/to/target-repo --uninstall
 """
@@ -81,7 +81,7 @@ def read_version(source_root: Path) -> str:
                 return ver.strip()
         except (OSError, ValueError) as exc:
             print(f"[aidlc-lite] warning: could not read version from {cfg_path}: {exc}", file=sys.stderr)
-    return "0.5.1"
+    return "0.6.0"
 
 
 def _is_safe_member_path(base: Path, member_name: str) -> bool:
@@ -510,7 +510,7 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
         except Exception as exc:
             print(f"  - {prefix}warning: skipped .agents/hooks.json cleanup ({exc})")
 
-    # Clean managed blocks from AGENTS.md and CLAUDE.md
+    # Clean managed blocks (brownfield) or shipped AI-DLC files (greenfield) for AGENTS.md and CLAUDE.md
     for md_name in ("AGENTS.md", "CLAUDE.md"):
         md_path = target_root / md_name
         if not md_path.is_file():
@@ -524,6 +524,41 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
                 else:
                     md_path.unlink()
             print(f"  - {prefix}removed managed AI-DLC block from {md_name} (user content preserved)")
+        elif (md_name == "AGENTS.md" and cur.lstrip().startswith("# AI-DLC Lite (")) or (
+            md_name == "CLAUDE.md" and cur.strip() == "@AGENTS.md"
+        ):
+            if not dry_run:
+                md_path.unlink()
+            print(f"  - {prefix}removed shipped {md_name}")
+
+    # Prune empty installer-created directories (never removes non-empty user directories or aidlc/)
+    pruned_dirs: List[str] = []
+    for rel_dir in (
+        ".agents/rules",
+        ".agents/skills",
+        ".agents/hooks",
+        ".agents/workflows",
+        ".agents",
+        ".claude",
+        ".cursor",
+        ".codex",
+        ".github/hooks",
+        ".kiro/hooks",
+        ".kiro/agents",
+        ".kiro",
+        ".opencode/plugins",
+        ".opencode",
+    ):
+        d = target_root / rel_dir
+        if d.is_dir() and not any(d.iterdir()):
+            if not dry_run:
+                try:
+                    d.rmdir()
+                except OSError:
+                    continue
+            pruned_dirs.append(rel_dir)
+    if pruned_dirs:
+        print(f"  - {prefix}pruned {len(pruned_dirs)} empty directory(ies): {', '.join(pruned_dirs)}")
 
     # Clean managed block from .gitignore
     gi_path = target_root / ".gitignore"

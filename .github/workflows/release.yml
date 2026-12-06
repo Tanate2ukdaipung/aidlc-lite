@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish (e.g. v0.5.1; leave blank to use version in .agents/hooks/config.json)"
+        description: "Release tag to publish (e.g. v0.6.0; leave blank to use version in .agents/hooks/config.json)"
         required: false
         default: ""
 
@@ -50,7 +50,7 @@ jobs:
           elif input_tag:
               tag = input_tag if input_tag.startswith("v") else f"v{input_tag}"
           else:
-              ver = json.loads(Path(".agents/hooks/config.json").read_text(encoding="utf-8")).get("version", "0.5.1")
+              ver = json.loads(Path(".agents/hooks/config.json").read_text(encoding="utf-8")).get("version", "0.6.0")
               tag = f"v{ver.lstrip('v')}"
 
           version = tag.lstrip("v")

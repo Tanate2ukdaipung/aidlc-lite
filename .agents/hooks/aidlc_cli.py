@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """
-AI-DLC Lite v0.5.1 — Unified Zero-Bun Team-Scale Utility CLI (Python 3 stdlib).
+AI-DLC Lite v0.6.0 — Unified Zero-Bun Team-Scale Utility CLI (Python 3 stdlib).
 
 Subcommands:
-  audit       replay | count                     (#1 Per-clone audit shards)
-  checks      [--file PATH] [--json]             (#2 Auto-detected linters & type-checks)
-  workspace   sync | doctor                      (#3 Multi-repo workspace sync)
-  docs        onboard | sync | list | show |     (#4 Zero-dep DocumentKB)
-              associate | dissociate | summarize
-  units       board | claim | release | merge    (#5 Multi-team unit claims & worktrees)
-  usage       [--json]                           (#7 Session activity & token/cost telemetry)
-  statusline                                     (#7 1-line compact status bar)
+  audit        replay | count                     (#1 Per-clone audit shards)
+  check        <stage> [--json]                   (0-token pre-gate stage checks)
+  checks       [--file PATH] [--json]             (#2 Auto-detected linters & type-checks)
+  context-pack [--phase PHASE] [--json]           (Compact non-empty memory + brief + decisions)
+  workspace    sync | add-repo | doctor           (#3 Multi-repo workspace sync)
+  docs         onboard | sync | list | show |     (#4 Zero-dep DocumentKB)
+               associate | dissociate | summarize
+  plan         stamp | status | show              (Code plan fingerprint guard)
+  units        board | claim | release | merge    (#5 Multi-team unit claims & worktrees)
+  usage        [--by-phase] [--json]              (#7 Session activity & token/cost telemetry)
+  statusline                                      (#7 1-line compact status bar)
 """
 
 from __future__ import annotations
@@ -29,8 +32,10 @@ if _HOOKS_DIR not in sys.path:
 from lib import (  # noqa: E402
     audit_store,
     code_checks,
+    context_pack,
     documentkb,
     plan_fingerprint,
+    stage_checks,
     unit_board,
     usage_ledger,
     workspace_sync,
@@ -350,8 +355,35 @@ def cmd_plan(root: Path, args: argparse.Namespace) -> int:
     return worst
 
 
+def cmd_check(root: Path, args: argparse.Namespace) -> int:
+    rec = _require_record(root, args)
+    result = stage_checks.check_stage(root, rec, args.stage)
+    if args.json:
+        _print_json(result)
+    else:
+        print(stage_checks.format_check_report(result))
+    return 0 if result["ok"] else 1
+
+
+def cmd_context_pack(root: Path, args: argparse.Namespace) -> int:
+    space, _, rec = resolve_space_and_record(root, args.space, args.intent)
+    pack = context_pack.build_context_pack(root, space=space, record_dir=rec, phase=args.phase)
+    if args.json:
+        _print_json(pack)
+    else:
+        print(pack["markdown"], end="")
+    return 0
+
+
 def cmd_usage(root: Path, args: argparse.Namespace) -> int:
     _, _, rec = resolve_space_and_record(root, args.space, args.intent)
+    if getattr(args, "by_phase", False):
+        by_phase = usage_ledger.summarize_usage_by_phase(root, record_dir=rec)
+        if args.json:
+            _print_json(by_phase)
+        else:
+            print(usage_ledger.format_phase_usage_report(by_phase))
+        return 0
     summary = usage_ledger.summarize_usage(root, record_dir=rec)
     if args.json:
         _print_json(summary)
@@ -373,7 +405,7 @@ def cmd_statusline(root: Path, _args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="aidlc_cli.py",
-        description="AI-DLC Lite v0.5.1 — Unified Zero-Bun Team-Scale Utility CLI",
+        description="AI-DLC Lite v0.6.0 — Unified Zero-Bun Team-Scale Utility CLI",
     )
     parser.add_argument("--root", help="Workspace root override (auto-detected by default)")
     parser.add_argument("--space", help="Space override (defaults to aidlc/active-space or `default`)")
@@ -390,10 +422,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_cnt = sub_audit.add_parser("count", help="Count merged audit events by type")
     p_cnt.add_argument("--json", action="store_true")
 
+    # check (0-token stage pre-gate checks)
+    p_sc = sub.add_parser("check", help="Run 0-token deterministic pre-gate checks for a stage")
+    p_sc.add_argument("stage", help="Stage slug (e.g. requirements-analysis, code-generation)")
+    p_sc.add_argument("--json", action="store_true")
+
     # checks
     p_chk = sub.add_parser("checks", help="Run auto-detected linters and type-checkers")
     p_chk.add_argument("--file", help="Check a single file instead of the whole project")
     p_chk.add_argument("--json", action="store_true")
+
+    # context-pack
+    p_cp = sub.add_parser("context-pack", help="Bundle non-empty memory rules + brief.md + decisions.md")
+    p_cp.add_argument("--phase", default=None, help="Optional phase override (ideation/inception/construction/operation)")
+    p_cp.add_argument("--json", action="store_true")
 
     # workspace
     p_ws = sub.add_parser("workspace", help="Multi-repo workspace sync & doctor (aidlc/repos.json)")
@@ -468,6 +510,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     # usage
     p_use = sub.add_parser("usage", help="Session activity & optional token/cost rollup")
+    p_use.add_argument("--by-phase", action="store_true", help="Break down Planning (ideation+inception) vs Building (construction)")
     p_use.add_argument("--json", action="store_true")
 
     # statusline
@@ -483,7 +526,9 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     dispatch = {
         "audit": cmd_audit,
+        "check": cmd_check,
         "checks": cmd_checks,
+        "context-pack": cmd_context_pack,
         "workspace": cmd_workspace,
         "docs": cmd_docs,
         "units": cmd_units,

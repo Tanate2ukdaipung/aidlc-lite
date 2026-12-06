@@ -22,7 +22,7 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 
 | Flag / Command | Action |
 |---|---|
-| `--version` | Print `AI-DLC Lite v0.5.1 (AI-DLC v2.11.5 methodology — pure Markdown + optional Python 3 universal hooks & team CLI)` and stop. |
+| `--version` | Print `AI-DLC Lite v0.6.0 (AI-DLC v2.11.5 methodology — pure Markdown + optional Python 3 universal hooks & team CLI)` and stop. |
 | `--help` | Print the command table, the 11 scopes from `.agents/workflows/scope-matrix.md`, and stop. |
 | `--doctor` | Run the **Workspace Doctor** check (Section 7 below) and stop. |
 | `--status` | Read `<record>/aidlc-state.md` and report active space, active intent, scope, depth, test strategy, completed/pending stages, and next step. Stop. |
@@ -38,6 +38,7 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 | `--plan-approval <on\|off>` | Same for Plan Approval. Never lower it when the team locked `Mode: strict` in `team.md`; say where it is locked. |
 | `--collaborators <on\|off>` | Same for Collaborators: `on` brings each stage's `support_agents` back for this intent. |
 | `--guard-policy <off\|relaxed\|strict>` | Set Guard Policy. Refuse a value lower than the team's locked `Mode: strict`. |
+| `--qa-mode file` | Force file-based `*-questions.md` Q&A even when a stage has <= 4 questions. |
 | `--stage <slug> [--single]` | Jump to `<slug>` in the active workflow (confirm backward jumps and note invalidated downstream artifacts). With `--single`, run that stage in isolation without advancing `Current Stage` in `aidlc-state.md`. |
 | `--phase <name>` | Jump to the first in-scope stage of `ideation`, `inception`, `construction`, or `operation`. |
 | `--project-type <greenfield\|brownfield>` | Set Project Type in `aidlc-state.md` and log `PROJECT_TYPE_CHANGED`. To `brownfield`: re-scan the workspace and run (or un-skip) `reverse-engineering`. To `greenfield`: mark `reverse-engineering` skipped. Typed mid-workflow it applies at once; if code appears in a project recorded as greenfield before Construction, ask once. |
@@ -66,20 +67,26 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
    - Other
    Then stop and wait for their answer.
 
-### Step B: Detect & Confirm Scope (for new work)
-1. Consult `.agents/workflows/scope-matrix.md` and `.agents/workflows/scopes/` to match keywords and complexity:
-   - `express` — Small, clear changes needing lightweight requirements, quick design, code, and tests.
-   - `bugfix` — Root-cause fix with targeted regression tests.
-   - `security-patch` — Focused vulnerability remediation and verification.
-   - `refactor` — Behavior-preserving restructuring of existing code.
-   - `poc` — Time-boxed prototype / spike to validate an idea.
-   - `infra` — Infrastructure, IaC, and operational provisioning changes.
-   - `mvp` — Lean end-to-end product launch.
-   - `feature` — Default full-lifecycle scope at Standard depth.
-   - `classic` — Inception → Construction through Build and Test, 18 stages (skips Ideation, CI Pipeline and Operation).
-   - `workshop` — Guided hands-on learning / workshop build.
-   - `enterprise` — Full 33-stage lifecycle at Comprehensive depth with full governance.
-2. Unless the user explicitly passed `--scope <name>`, briefly confirm the proposed scope, depth, and key stages using a structured question (via `question-rendering.md`) so the user can accept or adjust before creating artifacts.
+### Step B: Auto-Route & Confirm Mode (Mode-Only Question for new work)
+1. Consult `.agents/workflows/scope-matrix.md` and `.agents/workflows/scopes/` to auto-detect the best-fit scope from keywords, task size, and workspace state (greenfield vs brownfield) — do **not** default everyday clear tasks to 33-stage `feature`:
+   - `poc` (8 stages, Minimal) — Time-boxed prototype, spike, or experiment to validate an idea.
+   - `bugfix` (9 stages, Minimal) — Bug, crash, broken behavior, or regression fix with targeted tests.
+   - `security-patch` (10 stages, Standard) — Vulnerability, CVE, auth, or secret remediation.
+   - `refactor` (10 stages, Standard) — Behavior-preserving cleanup, rename, or restructuring.
+   - `express` (10 stages, Minimal) — **Default for small-to-medium clear single-repo features/enhancements** needing concise requirements, code, and tests.
+   - `infra` (15 stages, Standard) — Infrastructure, IaC (Terraform/Docker/K8s), CI, or operational provisioning.
+   - `classic` (18 stages, Standard) — Inception → Construction through Build and Test (skips Ideation, CI Pipeline, and Operation).
+   - `mvp` (23 stages, Standard) — New greenfield product or multi-unit lean launch.
+   - `workshop` (26 stages, Standard) — Guided hands-on learning / lab session.
+   - `feature` (33 stages, Standard) — Broad, cross-cutting feature needing full Ideation through Operation.
+   - `enterprise` (33 stages, Comprehensive) — Regulated / compliance-heavy full governance.
+2. **Mode-only confirmation rule**:
+   - If the user explicitly passed `--scope <name>` or invoked a shortcut skill (`/aidlc-poc`, `/aidlc-express`, `/aidlc-bugfix`, `/aidlc-mvp`, `/aidlc-feature`, `/aidlc-security-patch`), start immediately with no routing question.
+   - Otherwise, ask **one clean, mode-routing-only structured question** via `question-rendering.md` — **do NOT mix depth, test strategy, ceremony switches, or requirements questions into this prompt**:
+     - Option 1: `<auto-detected scope> (Recommended)` — stage count + 1-line rationale
+     - Option 2: Closest step-up or step-down alternative (e.g., `mvp` if `express` is recommended; `express` if `mvp` is recommended)
+     - Option 3: Second alternative (e.g., `poc` or `feature`)
+     - Option 4: `Other` (choose any of the 11 scopes or run `compose`)
 
 ### Step C: Initialization (Bootstrap Stages 1–3)
 When creating a new intent record `<record> = aidlc/spaces/<space>/intents/<YYMMDD>-<kebab-label>` (date-first so intent records sort chronologically):
@@ -88,6 +95,7 @@ When creating a new intent record `<record> = aidlc/spaces/<space>/intents/<YYMM
 3. **State Init** (`.agents/workflows/stages/initialization/state-init.md`):
    - Create `<record>/project-description.md` storing the user's exact verbatim request.
    - Create `<record>/aidlc-state.md` from `.agents/workflows/knowledge/aidlc-shared/state-template.md`, populating the Stage Progress checklist from `.agents/workflows/scope-matrix.md` for the chosen scope and the Scope Configuration ceremony fields (Guard Policy, Sensors, Learnings, Summary Confirmation, Plan Approval, Collaborators) from the scope file's frontmatter.
+   - Create `<record>/brief.md` from `.agents/workflows/knowledge/aidlc-shared/brief-template.md` and `<record>/decisions.md` from `.agents/workflows/knowledge/aidlc-shared/decisions-template.md`.
    - Create `<record>/audit.md` and append `WORKFLOW_STARTED`, `WORKSPACE_SCAFFOLDED`, `WORKSPACE_SCANNED`, `WORKSPACE_INITIALISED`, and `PHASE_STARTED`.
 
 ---
@@ -97,17 +105,13 @@ When creating a new intent record `<record> = aidlc/spaces/<space>/intents/<YYMM
 Repeat for each in-scope (`EXECUTE`) stage in order from `.agents/workflows/scope-matrix.md`:
 
 ### 3.1 Prepare Context
-1. **Load active rules** in strict-additive order:
-   - `aidlc/spaces/<space>/memory/org.md`
-   - `aidlc/spaces/<space>/memory/team.md`
-   - `aidlc/spaces/<space>/memory/project.md`
-   - `aidlc/spaces/<space>/memory/phases/<phase>.md`
+1. **Load active rules & rolling capsule**: Run `python3 .agents/hooks/aidlc_cli.py context-pack` (or read only non-empty `org.md`, `team.md`, `project.md`, and `phases/<phase>.md` under `aidlc/spaces/<space>/memory/`, skipping unmodified template stubs) plus `<record>/brief.md` and `<record>/decisions.md`.
 2. **Load stage definition**: Read `.agents/workflows/stages/<phase>/<stage-slug>.md`.
 3. **Check conditional skip**: If the stage frontmatter has `execution: CONDITIONAL` and its condition clearly does not apply (e.g., `reverse-engineering` on a greenfield repo with no existing code), mark it `[S]` with a clear reason in `aidlc-state.md`, append `STAGE_SKIPPED` to `audit.md`, and advance to the next stage.
-4. **Load persona & knowledge**:
+4. **Load persona, knowledge & targeted `consumes:` drill-down**:
    - Read the stage's `lead_agent` persona from `.agents/workflows/agents/<lead_agent>.md` (and `support_agents` only when the state file shows **Collaborators: on** or the stage mode is `pipeline`/`mob`; otherwise run with the lead agent alone).
    - Load relevant reference guides from `.agents/workflows/knowledge/aidlc-shared/` and `.agents/workflows/knowledge/<lead_agent>/`, plus any user files in `aidlc/spaces/<space>/knowledge/`.
-   - Load upstream artifacts listed in the stage's `consumes:` frontmatter (if an expected upstream artifact is missing, consult `.agents/workflows/protocols/stage-protocol-recovery.md`).
+   - After reading `brief.md` + `decisions.md`, open **only the specific sections** of upstream `consumes:` artifacts needed for this stage (never rely on `brief.md` alone for `domain-design`, `contract-design`, or `code-generation`; if an expected upstream artifact is missing, consult `.agents/workflows/protocols/stage-protocol-recovery.md`).
 5. **Load specialized protocol modules** only when relevant:
    - Always apply `.agents/workflows/protocols/stage-protocol.md`.
    - Multi-agent stage (`mode: pipeline` or `mode: mob`): also read `stage-protocol-ensemble.md`.
@@ -123,21 +127,21 @@ Repeat for each in-scope (`EXECUTE`) stage in order from `.agents/workflows/scop
 
 ### 3.2 Run the Stage Body
 Execute **every** `### Step` in `.agents/workflows/stages/<phase>/<stage-slug>.md` adopting the lead agent's voice and expertise:
-- **Tri-mode Q&A** (mandatory whenever a stage writes a `*-questions.md` file):
-  1. Write `<record>/<phase>/<stage-slug>/<stage>-questions.md` with clear A–E + X (`Other`) choices and `[Answer]:` placeholders.
-  2. Offer the tri-mode interaction choice (`Guide me`, `I'll edit the file`, `Chat`, or `Other`) using `question-rendering.md` and stop for the user's reply (unless the user explicitly told you to reuse their chosen mode for the rest of the run).
-  3. Record answers in the questions file and resolve any contradictions.
-  4. **Pre-Generation Summary Stop** (only when **Summary Confirmation: on**; when `off`, generate directly from the recorded answers): Present a consolidated summary of all resolved decisions and ask for explicit confirmation before writing the deliverable artifacts. Append `DECISION_RECORDED` and `QUESTION_ANSWERED` to `audit.md`.
-- **Execution topologies**:
+- **Risk-Gated Propose-First & Compact Q&A** (per `stage-protocol.md` §3):
+  1. Check `<record>/decisions.md`, `project.md`, and `codekb/` first — never re-ask settled decisions.
+  2. **Always ask** high-impact / irreversible unknowns (auth/security, persistent schema, public API contract, ambiguous business rules). Infer reversible/local defaults and list them in `## Assumptions` + `<record>/decisions.md` (`assumed`).
+  3. When 1–4 blocking questions exist (and `--qa-mode file` is not set), ask them **inline in one compact turn** via `question-rendering.md` with Option 1 = **`Accept all recommended defaults & proceed`** (no preliminary Tri-Mode meta-question). Write `<stage>-questions.md` only when > 4 questions exist or `--qa-mode file` is requested.
+  4. **Pre-Generation Summary Stop** (only when **Summary Confirmation: on**; when `off`, generate directly from recorded answers): Present a consolidated summary of resolved decisions and confirm before writing deliverables. Append `DECISION_RECORDED` and `QUESTION_ANSWERED` to `audit.md`.
+- **Execution topologies & subagent effort hint**:
   - `inline`: Run directly in the main session adopting the `lead_agent` persona.
-  - `subagent` / `pipeline` / `mob`: **Always prefer native subagent delegation** when your harness provides a subagent tool (Antigravity `invoke_subagent`, Claude `Agent`, Kiro `subagent`, Codex subagents), passing active rules, consumes paths, and stage instructions in the brief. Fall back to sequential inline role passes only on single-agent harnesses.
+  - `subagent` / `pipeline` / `mob`: **Always prefer native subagent delegation** when your harness provides a subagent tool (Antigravity `invoke_subagent`, Claude `Agent`, Kiro `subagent`, Codex subagents), passing active rules, `brief.md`/`decisions.md`, targeted `consumes:` paths, and stage instructions in the brief. For purely mechanical subagent steps (`reverse-engineering` file inventory scan, `build-and-test` command runner), prefer a fast/lightweight subagent model when available; keep full reasoning for `requirements-analysis`, `domain-design`, `contract-design`, `code-generation`, and `reviewer`. Fall back to sequential inline role passes only on single-agent harnesses.
 - **Stage Diary**: As notable interpretations, deviations, tradeoffs, or open questions arise, append timestamped bullets to `<record>/<phase>/<stage-slug>/memory.md`.
 
 ### 3.3 Pre-Gate Stage Audit, Advisory Checks & Review
 Before marking the stage `[?]` and presenting the approval gate:
-1. **Stage-Step & `produces:` Completeness Audit**:
-   - Confirm every `### Step` in the stage file ran (including assumption-resolution steps such as Intent Capture Step 5).
-   - Confirm **every** required artifact listed in the stage's frontmatter `produces:` exists on disk (respecting `Test Strategy` filtering for `build-and-test` and `Minimal` depth conciseness per `stage-protocol.md` §8).
+1. **0-Token Deterministic Check & Completeness Audit**:
+   - Run `python3 .agents/hooks/aidlc_cli.py check <stage-slug>` (on-demand before gate) to verify `produces:` files, unfilled placeholders (`[Answer]:`, `TBD`, `TODO`, `{{...}}`), relative links, `traceability.json` targets, and any unconfirmed `assumed` rows in `decisions.md`. Fix real defects before opening the gate.
+   - Confirm every `### Step` in the stage file ran (including assumption-resolution steps such as Intent Capture Step 5) and refresh `<record>/brief.md` (<= 35 lines) and `<record>/decisions.md`.
    - Check for stage-specific conditional gate options (e.g., `Add User Stories` on `requirements-analysis` when `user-stories` is `SKIP`, or `Add Units Generation` on `domain-design` when `units-generation` is `SKIP`).
 2. **Advisory Sensors** (skip when **Sensors: off**): Check each checklist listed in the stage's `sensors:` frontmatter under `.agents/workflows/sensors/aidlc-<sensor>.md` (and verify `traceability.json` targets exist on disk when produced). Fix clear defects; surface any remaining advisories at the gate.
 3. **Reviewer Pass**: If the stage specifies a `reviewer:` and `--review` is not `none`:
@@ -165,7 +169,7 @@ Before marking the stage `[?]` and presenting the approval gate:
   4. If crossing a phase boundary, update `Phase Progress` and append `PHASE_COMPLETED` + `PHASE_STARTED`.
   5. If no more `EXECUTE` stages remain:
      - When the active scope is **`poc`**, write `<record>/construction/poc-verdict.md` and present the **PoC Verdict & Exit Decision** per `.agents/workflows/scopes/aidlc-poc.md` (`Promote to mvp`, `Promote to feature`, `Archive spike`, or `Iterate spike`) via `question-rendering.md`, log `POC_VERDICT` in `audit.md`, and act on the user's choice (`--scope mvp|feature` re-applying the new scope's frontmatter defaults into **Scope Configuration** while keeping explicit user overrides, resetting `code-generation`/`build-and-test` to `[ ]`, and logging `SCOPE_CHANGED` + `CEREMONY_CHANGED` + backward `STAGE_JUMPED`; `Status: Completed` + `WORKFLOW_COMPLETED` + archive with `WORKFLOW_ARCHIVED`; or `STAGE_JUMPED` back to `intent-capture`/`requirements-analysis`).
-     - Otherwise, mark `Status: Completed`, append `WORKFLOW_COMPLETED`, present a clean completion summary with all key artifact paths, and stop.
+     - Otherwise, mark `Status: Completed`, append `WORKFLOW_COMPLETED`, present a clean completion summary with all key artifact paths, offer one line to promote any stable repo-wide entries from `<record>/decisions.md` into `aidlc/spaces/<space>/memory/project.md` (`DECISION_PROMOTED`), and stop.
   6. Otherwise proceed to the next in-scope stage.
 
 ---

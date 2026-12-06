@@ -160,6 +160,30 @@ def _save_offsets(path: Path, offsets: Dict[str, int]) -> None:
         pass
 
 
+def _active_phase_and_stage(root: Path) -> Tuple[str, str]:
+    """Return `(current_phase, current_stage)` from the active non-archived intent."""
+    space = "default"
+    sp_file = root / "aidlc" / "active-space"
+    if sp_file.is_file():
+        val = sp_file.read_text(encoding="utf-8", errors="ignore").strip()
+        if val:
+            space = val.splitlines()[0].strip()
+    intent_file = root / "aidlc" / "spaces" / space / "intents" / "active-intent"
+    if not intent_file.is_file():
+        return "", ""
+    intent = intent_file.read_text(encoding="utf-8", errors="ignore").strip()
+    if not intent:
+        return "", ""
+    state_path = root / "aidlc" / "spaces" / space / "intents" / intent.splitlines()[0].strip() / "aidlc-state.md"
+    if not state_path.is_file():
+        return "", ""
+    parsed = _parse_state_brief(state_path)
+    fields = parsed["fields"]
+    if fields.get("Archived", "").strip().lower() == "true":
+        return "", ""
+    return fields.get("Current Phase", "").strip().lower(), fields.get("Current Stage", "").strip()
+
+
 def fold_transcript(root: Path, harness: str, payload: Dict[str, Any]) -> int:
     """Incrementally parse newly appended JSONL lines from `transcriptPath`. Fail-open."""
     try:
@@ -193,6 +217,7 @@ def fold_transcript(root: Path, harness: str, payload: Dict[str, Any]) -> int:
         new_offset = prev_offset + len(complete_bytes)
 
         rates = load_rates(root)
+        cur_phase, cur_stage = _active_phase_and_stage(root)
         rows: List[str] = []
         now = utc_now_iso()
         for raw_line in complete_bytes.decode("utf-8", errors="ignore").splitlines():
@@ -212,6 +237,8 @@ def fold_transcript(root: Path, harness: str, payload: Dict[str, Any]) -> int:
                 "timestamp": now,
                 "harness": harness,
                 "model": model,
+                "phase": cur_phase or "untagged",
+                "stage": cur_stage or "untagged",
                 "input_tokens": inp,
                 "output_tokens": out,
                 "cache_read_tokens": cache,
@@ -294,6 +321,125 @@ def summarize_usage(root: Path, record_dir: Optional[Path] = None) -> Dict[str, 
         "by_model": by_model,
         "audit": audit_summary,
     }
+
+
+def summarize_usage_by_phase(root: Path, record_dir: Optional[Path] = None) -> Dict[str, Any]:
+    """Break down token usage into Planning (ideation+inception) vs Building (construction) vs Operation.
+
+    Uses exact transcript rows when available; otherwise falls back cleanly to an
+    artifact-size proxy (`chars // 4` of generated Markdown per phase) clearly labeled.
+    """
+    ledger_path = root / LEDGER_REL
+    by_phase: Dict[str, Dict[str, Any]] = {}
+    entries = 0
+
+    if ledger_path.is_file():
+        for raw in ledger_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            raw_s = raw.strip()
+            if not raw_s:
+                continue
+            try:
+                row = json.loads(raw_s)
+            except Exception:
+                continue
+            phase = str(row.get("phase") or "untagged").strip().lower() or "untagged"
+            inp = _as_int(row.get("input_tokens"))
+            out = _as_int(row.get("output_tokens"))
+            cache = _as_int(row.get("cache_read_tokens"))
+            usd = float(row.get("estimated_usd") or 0.0)
+            b = by_phase.setdefault(
+                phase,
+                {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0, "total_tokens": 0, "estimated_usd": 0.0},
+            )
+            b["calls"] += 1
+            b["input_tokens"] += inp
+            b["output_tokens"] += out
+            b["cache_read_tokens"] += cache
+            b["total_tokens"] += inp + out + cache
+            b["estimated_usd"] = round(b["estimated_usd"] + usd, 6)
+            entries += 1
+
+    if entries > 0:
+        source = "transcript"
+        note = "exact token usage from harness transcript telemetry"
+    else:
+        source = "artifact_proxy"
+        note = "estimated from artifacts (chars/4); transcript telemetry unavailable"
+        if record_dir and record_dir.is_dir():
+            for phase in ("ideation", "inception", "construction", "operation"):
+                pdir = record_dir / phase
+                if not pdir.is_dir():
+                    continue
+                chars = 0
+                files = 0
+                for md in pdir.rglob("*.md"):
+                    if md.is_file():
+                        try:
+                            chars += len(md.read_text(encoding="utf-8", errors="ignore"))
+                            files += 1
+                        except OSError:
+                            pass
+                if files > 0:
+                    est = max(1, chars // 4)
+                    by_phase[phase] = {
+                        "calls": files,
+                        "input_tokens": 0,
+                        "output_tokens": est,
+                        "cache_read_tokens": 0,
+                        "total_tokens": est,
+                        "estimated_usd": 0.0,
+                    }
+
+    planning = sum(by_phase.get(p, {}).get("total_tokens", 0) for p in ("ideation", "inception"))
+    building = by_phase.get("construction", {}).get("total_tokens", 0)
+    operation = by_phase.get("operation", {}).get("total_tokens", 0)
+    untagged = by_phase.get("untagged", {}).get("total_tokens", 0)
+    grand_total = planning + building + operation + untagged
+
+    def _pct(val: int) -> float:
+        return round((val / grand_total) * 100.0, 1) if grand_total > 0 else 0.0
+
+    return {
+        "source": source,
+        "has_telemetry": entries > 0,
+        "note": note,
+        "total_tokens": grand_total,
+        "planning_tokens": planning,
+        "planning_pct": _pct(planning),
+        "building_tokens": building,
+        "building_pct": _pct(building),
+        "operation_tokens": operation,
+        "operation_pct": _pct(operation),
+        "untagged_tokens": untagged,
+        "by_phase": by_phase,
+    }
+
+
+def format_phase_usage_report(data: Dict[str, Any]) -> str:
+    lines = [
+        "## AI-DLC Lite Planning vs. Building Token Breakdown",
+        f"_Source: {data['note']}_",
+        "",
+    ]
+    if data["total_tokens"] == 0:
+        lines.append("No phase telemetry or phase artifacts recorded yet.")
+        return "\n".join(lines)
+
+    lines.extend(
+        [
+            f"- **Planning (ideation + inception)**: {_format_tok(data['planning_tokens'])} tok ({data['planning_pct']}%)",
+            f"- **Building (construction)**: {_format_tok(data['building_tokens'])} tok ({data['building_pct']}%)",
+        ]
+    )
+    if data["operation_tokens"] > 0:
+        lines.append(f"- **Operation**: {_format_tok(data['operation_tokens'])} tok ({data['operation_pct']}%)")
+    if data["untagged_tokens"] > 0:
+        lines.append(f"- **Untagged**: {_format_tok(data['untagged_tokens'])} tok")
+    lines.extend(["", "| Phase | Entries/Files | Total Tokens | Est. USD |", "|---|---|---|---|"])
+    for phase, b in sorted(data["by_phase"].items()):
+        usd_s = f"${b['estimated_usd']:.4f}" if data["has_telemetry"] else "n/a"
+        lines.append(f"| `{phase}` | {b['calls']} | {_format_tok(b['total_tokens'])} | {usd_s} |")
+    return "\n".join(lines)
 
 
 def _format_tok(n: int) -> str:

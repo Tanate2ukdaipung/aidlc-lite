@@ -21,7 +21,7 @@ Invoke `/aidlc` (or ask the agent to run the `aidlc` skill) followed by what you
 - `/aidlc --review <adversarial|advisory|none>` — Override stage review intensity.
 - `/aidlc compose "<task>"` — Propose a tailored stage plan (stops for approval before changing the workflow).
 - `/aidlc --doctor` — Validate workspace files and active workflow state.
-- `/aidlc --version` — Print the AI-DLC Lite version (`0.5.1`, based on AI-DLC v2.11.5 methodology).
+- `/aidlc --version` — Print the AI-DLC Lite version (`0.6.0`, based on AI-DLC v2.11.5 methodology).
 
 You can also invoke any stage directly via its skill (e.g., `/aidlc-requirements-analysis`, `/aidlc-domain-design`, `/aidlc-code-generation`) or scope shortcut (`/aidlc-poc`, `/aidlc-express`, `/aidlc-feature`, `/aidlc-bugfix`, `/aidlc-mvp`, `/aidlc-security-patch`).
 

@@ -101,6 +101,27 @@ class TestScopes(unittest.TestCase):
         self.assertIn("re-apply the new scope's frontmatter defaults", skill_text)
         self.assertIn("CEREMONY_CHANGED", skill_text)
 
+    def test_v060_mode_routing_propose_first_and_templates(self) -> None:
+        skill_text = (REPO_ROOT / ".agents" / "skills" / "aidlc" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Mode-only confirmation rule", skill_text)
+        self.assertIn("mode-routing-only structured question", skill_text)
+        self.assertIn("aidlc_cli.py context-pack", skill_text)
+        self.assertIn("aidlc_cli.py check", skill_text)
+
+        proto_text = (WORKFLOWS / "protocols" / "stage-protocol.md").read_text(encoding="utf-8")
+        self.assertIn("Risk-Gated Propose-First", proto_text)
+        self.assertIn("High-impact / Irreversible", proto_text)
+        self.assertIn("Accept all recommended defaults", proto_text)
+        self.assertIn("Targeted Drill-Down", proto_text)
+
+        rev_text = (WORKFLOWS / "protocols" / "stage-protocol-reviewer.md").read_text(encoding="utf-8")
+        self.assertIn("[ASSUMED]", rev_text)
+
+        self.assertTrue((WORKFLOWS / "knowledge" / "aidlc-shared" / "brief-template.md").is_file())
+        self.assertTrue((WORKFLOWS / "knowledge" / "aidlc-shared" / "decisions-template.md").is_file())
+        audit_fmt = (WORKFLOWS / "knowledge" / "aidlc-shared" / "audit-format.md").read_text(encoding="utf-8")
+        self.assertIn("DECISION_PROMOTED", audit_fmt)
+
 
 if __name__ == "__main__":
     unittest.main()

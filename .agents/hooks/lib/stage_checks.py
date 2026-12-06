@@ -1,0 +1,357 @@
+"""
+AI-DLC Lite v0.6.0 — 0-Token Deterministic Stage Checks (Python 3 stdlib only).
+
+Runs fast, read-only pre-gate checks on a stage's produced artifacts without
+spending LLM tokens on mechanical checklists:
+  1. `produces:` existence & non-empty verification (respecting Test Strategy)
+  2. Unfilled placeholders (blank `[Answer]:`, `TBD`, `TODO`, `{{...}}`)
+  3. Broken relative Markdown links
+  4. `traceability.json` target-path validation
+  5. Unconfirmed `assumed` decision count from `<record>/decisions.md`
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+
+def _parse_frontmatter(path: Path) -> Tuple[Optional[str], List[str]]:
+    """Extract `(phase, produces_list)` from a stage Markdown file's YAML frontmatter."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return None, []
+    m = re.match(r"---\r?\n(.*?)\r?\n---", text, re.DOTALL)
+    if not m:
+        return None, []
+    fm = m.group(1)
+
+    phase_m = re.search(r"^phase:\s*([A-Za-z0-9_-]+)\s*$", fm, re.MULTILINE)
+    phase = phase_m.group(1).strip() if phase_m else path.parent.name
+
+    produces: List[str] = []
+    in_produces = False
+    for line in fm.splitlines():
+        if re.match(r"^produces:\s*$", line):
+            in_produces = True
+            continue
+        if in_produces:
+            item_m = re.match(r"^\s+-\s+(.+?)\s*$", line)
+            if item_m:
+                val = item_m.group(1).strip().strip("\"'")
+                if val:
+                    produces.append(val)
+            elif line.strip() and not line.startswith(" "):
+                in_produces = False
+    return phase, produces
+
+
+def find_stage_file(root: Path, stage_slug: str) -> Optional[Path]:
+    stages_root = root / ".agents" / "workflows" / "stages"
+    if not stages_root.is_dir():
+        return None
+    for candidate in sorted(stages_root.glob(f"*/{stage_slug}.md")):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _read_state_field(record_dir: Path, key: str) -> str:
+    st = record_dir / "aidlc-state.md"
+    if not st.is_file():
+        return ""
+    text = st.read_text(encoding="utf-8", errors="ignore")
+    m = re.search(rf"(?mi)^\s*[-*]\s*\*\*{re.escape(key)}\*\*\s*:\s*(.+)$", text)
+    return m.group(1).strip().strip("`") if m else ""
+
+
+def _strip_fenced_code(text: str) -> str:
+    return re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+
+
+def _strip_inline_code(text: str) -> str:
+    return re.sub(r"`[^`\n]+`", "", text)
+
+
+def _check_markdown_file(
+    md_path: Path,
+    record_dir: Path,
+    root: Path,
+) -> Tuple[List[str], List[str]]:
+    errors: List[str] = []
+    warnings: List[str] = []
+    try:
+        raw = md_path.read_text(encoding="utf-8", errors="ignore")
+    except OSError as exc:
+        return [f"Could not read {md_path.name}: {exc}"], []
+
+    rel_label = str(md_path.relative_to(record_dir)) if md_path.is_relative_to(record_dir) else md_path.name
+    if not raw.strip():
+        return [f"Empty artifact: {rel_label}"], []
+
+    cleaned = _strip_fenced_code(raw)
+    is_questions = md_path.name.endswith("-questions.md")
+
+    # 1. Placeholders
+    for lineno, line in enumerate(cleaned.splitlines(), start=1):
+        no_code = _strip_inline_code(line)
+        if re.match(r"^\s*\[Answer\]:\s*$", no_code):
+            msg = f"{rel_label}:{lineno} has blank `[Answer]:` placeholder"
+            if is_questions:
+                errors.append(msg)
+            else:
+                warnings.append(msg)
+        if re.search(r"\b(TBD|TODO)\b", no_code):
+            errors.append(f"{rel_label}:{lineno} contains unresolved TBD/TODO marker")
+        if re.search(r"\{\{[^{}\n]+\}\}", no_code):
+            errors.append(f"{rel_label}:{lineno} contains unresolved template token `{{{{...}}}}`")
+
+    # 2. Broken relative Markdown links
+    for lineno, line in enumerate(cleaned.splitlines(), start=1):
+        no_code = _strip_inline_code(line)
+        for m in re.finditer(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)", no_code):
+            target = m.group(1).strip()
+            if (
+                not target
+                or target.startswith("#")
+                or target.startswith("http://")
+                or target.startswith("https://")
+                or target.startswith("mailto:")
+                or target.startswith("file://")
+                or target.startswith("conversation://")
+                or "<" in target
+                or "*" in target
+            ):
+                continue
+            target_path = target.split("#", 1)[0].split("?", 1)[0]
+            if not target_path:
+                continue
+            candidates = (
+                md_path.parent / target_path,
+                record_dir / target_path,
+                root / target_path,
+            )
+            if not any(c.exists() for c in candidates):
+                errors.append(f"{rel_label}:{lineno} broken relative link `{target}`")
+
+    return errors, warnings
+
+
+def _check_traceability_json(trace_path: Path, root: Path, record_dir: Path) -> List[str]:
+    errors: List[str] = []
+    try:
+        data = json.loads(trace_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return [f"Invalid JSON in {trace_path.name}: {exc}"]
+
+    rel_paths: List[str] = []
+
+    def _walk(obj: Any) -> None:
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if k in ("path", "file", "file_path", "target", "artifact") and isinstance(v, str) and v.strip():
+                    rel_paths.append(v.strip())
+                elif k in ("files", "paths", "targets", "artifacts") and isinstance(v, list):
+                    for item in v:
+                        if isinstance(item, str) and item.strip():
+                            rel_paths.append(item.strip())
+                        else:
+                            _walk(item)
+                else:
+                    _walk(v)
+        elif isinstance(obj, list):
+            for item in obj:
+                _walk(item)
+
+    _walk(data)
+    for rel in rel_paths:
+        if rel.startswith("http://") or rel.startswith("https://") or "<" in rel:
+            continue
+        if not ((root / rel).exists() or (record_dir / rel).exists() or (trace_path.parent / rel).exists()):
+            errors.append(f"{trace_path.name}: referenced target does not exist `{rel}`")
+    return errors
+
+
+def _read_assumed_decisions(record_dir: Path) -> List[str]:
+    dec = record_dir / "decisions.md"
+    if not dec.is_file():
+        return []
+    assumed: List[str] = []
+    for line in dec.read_text(encoding="utf-8", errors="ignore").splitlines():
+        s = line.strip()
+        if not s.startswith("|") or s.startswith("|---") or s.lower().startswith("| id"):
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if len(cells) >= 5 and cells[4].lower() == "assumed":
+            assumed.append(f"{cells[0]} ({cells[1]}): {cells[2]}")
+    return assumed
+
+
+PRODUCES_FILENAME_OVERRIDES: Dict[str, str] = {
+    "traceability": "traceability.json",
+    "build-test-results": "test-results.md",
+}
+
+BUILD_AND_TEST_STRATEGY_EXCLUDES: Dict[str, set[str]] = {
+    "minimal": {
+        "integration-test-instructions",
+        "performance-test-instructions",
+        "security-test-instructions",
+    },
+    "standard": {
+        "performance-test-instructions",
+        "security-test-instructions",
+    },
+    "comprehensive": set(),
+}
+
+
+def produces_to_filename(stem: str) -> str:
+    if stem in PRODUCES_FILENAME_OVERRIDES:
+        return PRODUCES_FILENAME_OVERRIDES[stem]
+    if "." in stem:
+        return stem
+    return f"{stem}.md"
+
+
+def _should_skip_produce_by_test_strategy(stage_slug: str, prod: str, test_strategy: str) -> bool:
+    if stage_slug != "build-and-test":
+        return False
+    ts = test_strategy.strip().lower()
+    excluded = BUILD_AND_TEST_STRATEGY_EXCLUDES.get(ts, set())
+    return prod in excluded or Path(prod).stem in excluded
+
+
+def check_stage(root: Path, record_dir: Path, stage_slug: str) -> Dict[str, Any]:
+    """Run deterministic 0-token checks for `stage_slug` under `record_dir`."""
+    errors: List[str] = []
+    warnings: List[str] = []
+    checked_files: List[str] = []
+
+    stage_file = find_stage_file(root, stage_slug)
+    phase: Optional[str] = None
+    produces: List[str] = []
+    if stage_file:
+        phase, produces = _parse_frontmatter(stage_file)
+    else:
+        warnings.append(f"Stage definition not found under .agents/workflows/stages/*/{stage_slug}.md")
+
+    test_strategy = _read_state_field(record_dir, "Test Strategy")
+    space_dir = record_dir.parent.parent  # aidlc/spaces/<space>
+
+    # 1. Verify declared `produces:` entries exist
+    candidate_md_files: List[Path] = []
+    candidate_trace_files: List[Path] = []
+    stage_dir = (record_dir / phase / stage_slug) if phase else (record_dir / stage_slug)
+
+    if stage_slug == "reverse-engineering" and produces:
+        codekb_root = space_dir / "codekb"
+        repo_dirs = [d for d in sorted(codekb_root.iterdir()) if d.is_dir()] if codekb_root.is_dir() else []
+        if not repo_dirs:
+            errors.append(f"Missing CodeKB directory under `{codekb_root.relative_to(root)}` ({len(produces)} required artifacts)")
+        else:
+            for rdir in repo_dirs:
+                for prod in produces:
+                    fname = produces_to_filename(prod)
+                    p = rdir / fname
+                    if not p.is_file():
+                        errors.append(f"Missing required artifact `codekb/{rdir.name}/{fname}`")
+                    elif p.suffix.lower() == ".md":
+                        candidate_md_files.append(p)
+    else:
+        for prod in produces:
+            if _should_skip_produce_by_test_strategy(stage_slug, prod, test_strategy):
+                continue
+            fname = produces_to_filename(prod)
+            is_optional_questions = prod.endswith("-questions") and prod != "code-generation-questions"
+
+            direct = stage_dir / fname
+            rel_rec = record_dir / fname
+            unit_matches: List[Path] = []
+            if phase == "construction" and (record_dir / "construction").is_dir():
+                unit_matches = [p for p in sorted((record_dir / "construction").glob(f"*/{stage_slug}/{fname}")) if p.is_file()]
+
+            found_list: List[Path] = []
+            if direct.is_file():
+                found_list.append(direct)
+            elif rel_rec.is_file():
+                found_list.append(rel_rec)
+            elif unit_matches:
+                found_list.extend(unit_matches)
+
+            if not found_list:
+                if not is_optional_questions:
+                    errors.append(f"Missing required artifact `{fname}`")
+                continue
+
+            for found in found_list:
+                if found.suffix.lower() == ".md":
+                    candidate_md_files.append(found)
+                elif found.name == "traceability.json":
+                    candidate_trace_files.append(found)
+
+    # Also scan any Markdown/traceability files inside <record>/<phase>/<stage_slug>/
+    if phase:
+        stage_dir = record_dir / phase / stage_slug
+        if stage_dir.is_dir():
+            for p in sorted(stage_dir.rglob("*")):
+                if not p.is_file() or p.name == "memory.md":
+                    continue
+                if p.suffix.lower() == ".md" and p not in candidate_md_files:
+                    candidate_md_files.append(p)
+                elif p.name == "traceability.json" and p not in candidate_trace_files:
+                    candidate_trace_files.append(p)
+
+    # 2. Check Markdown files for placeholders and broken links
+    seen: set[Path] = set()
+    for md_path in candidate_md_files:
+        resolved = md_path.resolve()
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        checked_files.append(
+            str(md_path.relative_to(record_dir)) if md_path.is_relative_to(record_dir) else md_path.name
+        )
+        e, w = _check_markdown_file(md_path, record_dir, root)
+        errors.extend(e)
+        warnings.extend(w)
+
+    # 3. Validate traceability.json targets
+    for tp in candidate_trace_files:
+        checked_files.append(
+            str(tp.relative_to(record_dir)) if tp.is_relative_to(record_dir) else tp.name
+        )
+        errors.extend(_check_traceability_json(tp, root, record_dir))
+
+    # 4. Surface unconfirmed `assumed` decisions from decisions.md
+    assumed = _read_assumed_decisions(record_dir)
+    if assumed:
+        warnings.append(f"{len(assumed)} unconfirmed [ASSUMED] decision(s) in decisions.md to review at gate")
+
+    return {
+        "ok": len(errors) == 0,
+        "stage": stage_slug,
+        "phase": phase or "unknown",
+        "checked_files": checked_files,
+        "errors": errors,
+        "warnings": warnings,
+        "assumed_decisions": assumed,
+    }
+
+
+def format_check_report(result: Dict[str, Any]) -> str:
+    status = "OK" if result["ok"] else "FAILED"
+    lines = [
+        f"Stage check `{result['stage']}` ({result['phase']}): {status} "
+        f"[{len(result['checked_files'])} file(s), {len(result['errors'])} error(s), {len(result['warnings'])} warning(s)]"
+    ]
+    for e in result["errors"]:
+        lines.append(f"  [ERROR] {e}")
+    for w in result["warnings"]:
+        lines.append(f"  [WARN]  {w}")
+    for a in result["assumed_decisions"]:
+        lines.append(f"  [ASSUMED] {a}")
+    return "\n".join(lines)

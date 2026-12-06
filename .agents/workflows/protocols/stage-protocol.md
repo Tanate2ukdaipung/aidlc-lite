@@ -65,23 +65,21 @@ Keep gate completion messages clear, structured, and concise:
 
 ---
 
-## 3. Question Format & Tri-Mode Q&A
+## 3. Risk-Gated Propose-First & Compact Q&A
 
-When a stage needs user input before generating artifacts:
+Before drafting any question, check `<record>/decisions.md`, `aidlc/spaces/<space>/memory/project.md`, and `codekb/`. **Never re-ask a decision that is already settled.**
 
-### 3.1 Writing the Questions File
-Create `<record>/<phase>/<stage>/<stage>-questions.md`:
-- Group related questions under logical headings.
-- Provide concrete, domain-grounded options `A` through `E` plus `X. Other (please specify)`.
-- Include a clear recommended default where appropriate, marked `(Recommended)`.
-- End every question with an empty `[Answer]: ` line.
+### 3.1 Reversibility Classification (95% Quality Guardrail)
+Classify every open unknown before asking the user:
+- **High-impact / Irreversible (ALWAYS ask — never silently assume, even at `Minimal` depth)**: authentication/authorization or security boundaries, persistent data schemas or breaking migrations, public API / external integration contracts, and genuinely ambiguous core business rules or success criteria.
+- **Reversible / Local (NEVER ask when observable from prompt, `codekb/`, `decisions.md`, or `project.md`)**: folder layout, internal naming, helper structure, existing test runner/linter conventions, and local error-handling defaults. Infer these cleanly, list them in a compact `## Assumptions` table in the draft artifact, and record them in `<record>/decisions.md` with Status `assumed`.
+- **Ambiguity Escalation**: If the user's request lacks core domain intent (e.g., *"build a CRM"* with no details), ask structured clarifying questions first rather than inventing requirements.
+- **Pre-Code Alignment**: Keep an explicit pre-code alignment checkpoint on `express`, `mvp`, `classic`, `feature`, `refactor`, `infra`, `security-patch`, `workshop`, and `enterprise`. Only `poc` and trivial `bugfix` allow immediate code-first execution.
 
-### 3.2 Offering the Tri-Mode Choice
-Present the interaction-mode structured question (via `question-rendering.md`):
-1. **Guide me** — Walk through the questions interactively in chat (3–5 at a time), then record the user's answers into the questions file.
-2. **I'll edit the file** — Wait while the user fills in `[Answer]:` tags directly in the file and replies when ready.
-3. **Chat** — Discuss freely; extract concrete decisions and write them back into the questions file.
-4. **Other** — User specifies how they want to proceed.
+### 3.2 Inline Compact Q&A vs. Questions File (No Tri-Mode Meta-Question for <= 4 Questions)
+- **0 blocking questions**: Skip Q&A and draft the deliverable directly with an explicit `## Assumptions` table, going straight to the stage gate (where the user can approve, adjust assumptions, or request full Q&A).
+- **1–4 blocking questions (default inline)**: Do **not** ask the preliminary Tri-Mode meta-question (*"Guide me / Edit file / Chat?"*). Ask the 1–4 questions inline in one compact turn via `question-rendering.md`, with Option 1 = **`Accept all recommended defaults & proceed`**. Record answers in `<record>/decisions.md` (`confirmed`).
+- **> 4 questions (or explicit `--qa-mode file`)**: Create `<record>/<phase>/<stage>/<stage>-questions.md` (A–E + `X. Other`, `(Recommended)` defaults, empty `[Answer]: ` lines) and let the user either answer inline or edit the file directly (`Guide me`, `I'll edit the file`, `Chat`, `Other`).
 
 ### 3.3 Contradiction Check & Pre-Generation Summary Stop
 Once all questions are answered (the summary confirmation itself follows `stage-protocol-summary.md` and applies only when **Summary Confirmation: on**; when it is `off`, steps 1 and 3 still apply and you generate directly):
@@ -122,18 +120,19 @@ Created from `.agents/workflows/knowledge/aidlc-shared/memory-template.md` when 
 
 ---
 
-## 5. Agent Persona & Knowledge Loading
+## 5. Agent Persona, Context Capsule & Targeted Drill-Down
 
 Before running any stage body:
-1. Read active layered rules: `org.md` → `team.md` → `project.md` → `phases/<phase>.md` under `aidlc/spaces/<space>/memory/`.
+1. Run `python3 .agents/hooks/aidlc_cli.py context-pack` (or read only non-empty `org.md` → `team.md` → `project.md` → `phases/<phase>.md` files, skipping unmodified template stubs) plus `<record>/brief.md` and `<record>/decisions.md`.
 2. Read the stage's `lead_agent` persona from `.agents/workflows/agents/<lead_agent>.md`.
 3. Load reference guides as needed from:
    - `.agents/workflows/knowledge/aidlc-shared/`
    - `.agents/workflows/knowledge/<lead_agent>/`
    - `aidlc/spaces/<space>/knowledge/aidlc-shared/` (if present)
    - `aidlc/spaces/<space>/knowledge/<lead_agent>/` (if present)
-4. Read every upstream artifact listed in the stage's `consumes:` frontmatter.
+4. **Targeted Drill-Down**: After reading `brief.md` + `decisions.md`, open **only the specific sections** of upstream `consumes:` artifacts needed to author or verify this stage (e.g., acceptance criteria, schema, or contracts) rather than re-reading full upstream background prose. Never rely on `brief.md` alone when authoring `domain-design`, `contract-design`, or `code-generation`.
 5. For multi-agent topologies (`pipeline`, `mob`, `subagent`), also follow `stage-protocol-ensemble.md`.
+6. **Before opening the stage gate**, run `python3 .agents/hooks/aidlc_cli.py check <stage>` (0-token deterministic check for `produces:`, unfilled placeholders, broken relative links, traceability, and unconfirmed `assumed` rows), fix defects, and refresh `<record>/brief.md` (<= 35 lines) and `<record>/decisions.md`.
 
 ---
 
@@ -152,6 +151,9 @@ Scale every deliverable's thoroughness to the active `Depth` in `aidlc-state.md`
 | **Minimal** | Concise bullets, essential specs only, minimal ceremony | Only blocking unknowns (2–4 max) | Core checks, happy-path + critical edge tests |
 | **Standard** | Practical production design, clear contracts, key tradeoffs | Targeted clarifying questions (4–8) | Full unit/integration suite per testing posture |
 | **Comprehensive** | Enterprise-grade rigor: exhaustive NFRs, ADRs, threat models, full traceability | Deep discovery across compliance, scale, ops | Strict coverage floors, security & performance validation |
+
+### Zero-Boilerplate Conciseness (Preserve Edge Cases & Security)
+Prefer **tables and compact bullets over multi-paragraph prose** across all depths, and never repeat background already captured in `<record>/brief.md` or `<record>/decisions.md`. Do **not** impose arbitrary line caps that trim acceptance criteria, error cases, edge cases, or security constraints.
 
 ### Minimal-Depth Artifact Budget (Parity Without Bloat)
 Even at `Minimal` depth (e.g., `poc`, `express`, `bugfix`), **still create every required `produces:` deliverable** declared by the stage frontmatter so file structure stays 100% consistent with AI-DLC v2.11.5 — keep secondary files ultra-concise (5–20 lines, zero filler prose):

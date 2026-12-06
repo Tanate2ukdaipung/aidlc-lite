@@ -2,6 +2,28 @@
 
 All notable changes to **AI-DLC Lite** are documented in this file.
 
+## [0.6.0] - 2026-12-07
+
+Quality-Locked Ship-First & Low-Token release — cuts Q&A turns and planning token usage while preserving 90–95% of Original AI-DLC engineering rigor, with **zero new ceremony switches** and **zero edits to the 33 stage files**.
+
+### Added
+- **Smart Mode Auto-Routing (Mode-Only Confirmation)** in `.agents/skills/aidlc/SKILL.md`:
+  - `/aidlc <task>` now routes small-to-medium clear features to `express` (instead of defaulting everyday work to 33-stage `feature`), matches `poc` / `bugfix` / `security-patch` / `refactor` / `infra` / `mvp` / `feature` / `enterprise` automatically, and asks **one clean, mode-routing-only confirmation question** (skipped when `--scope` or `/aidlc-<scope>` is given explicitly).
+- **Risk-Gated Propose-First & Inline Compact Q&A** in `.agents/workflows/protocols/stage-protocol.md` & `SKILL.md`:
+  - High-impact / irreversible unknowns (auth/security, persistent schema, public API contracts, ambiguous business rules) are **always asked**, while reversible/local defaults are inferred and recorded as `[ASSUMED]` in `decisions.md`.
+  - Eliminates the preliminary Tri-Mode meta-question when a stage has `<= 4` questions (asks inline with `Accept all recommended defaults & proceed`; `--qa-mode file` or `> 4` questions keeps file-based Q&A).
+  - Enforces **Zero-Boilerplate Conciseness** (tables & bullets over prose without arbitrary line caps that trim edge cases or security constraints) and advisory fast-model hints for purely mechanical subagent steps.
+- **Rolling Context Capsule & Answer-Once Decision Ledger**:
+  - New templates `.agents/workflows/knowledge/aidlc-shared/brief-template.md` (`<= 35` lines) and `decisions-template.md` (`confirmed` | `assumed`), plus `DECISION_PROMOTED` in `audit-format.md`.
+  - Downstream stages read `brief.md` + `decisions.md` first and perform targeted drill-down into only needed `consumes:` sections; independent reviewers explicitly audit every `assumed` decision row.
+- **0-Token Pre-Gate Checks, Context Pack & Phase Telemetry** (Python 3 stdlib):
+  - `.agents/hooks/lib/stage_checks.py` + `aidlc_cli.py check <stage> [--json]`: deterministic 0-token checks for `produces:`, blank `[Answer]:` / `TBD` / `TODO` / `{{...}}` placeholders, broken relative Markdown links, `traceability.json` target paths, and unconfirmed `assumed` rows.
+  - `.agents/hooks/lib/context_pack.py` + `aidlc_cli.py context-pack [--phase P] [--json]`: bundles only non-empty layered memory rules (automatically skipping unmodified template stubs) plus `brief.md` and `decisions.md`.
+  - Extended `.agents/hooks/lib/usage_ledger.py` + `aidlc_cli.py usage --by-phase [--json]`: tags transcript rows with active `phase`/`stage`, splits Planning (`ideation + inception`) vs Building (`construction`), and falls back cleanly to a clearly labeled artifact-size proxy when `transcriptPath` is unavailable.
+
+### Fixed
+- **Clean greenfield `install.py --uninstall`** (`v0.5.1` QA carryover **F-2**): removes unmodified shipped `AGENTS.md` / `CLAUDE.md` files and prunes empty installer-created directories (`.agents/`, `.claude/`, etc.) while preserving user-modified files and `aidlc/`.
+
 ## [0.5.1] - 2026-12-06
 
 ### Added
