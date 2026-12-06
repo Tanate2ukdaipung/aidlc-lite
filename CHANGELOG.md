@@ -8,13 +8,14 @@ All notable changes to **AI-DLC Lite** are documented in this file.
 - **PoC Mode (`/aidlc-poc`)**:
   - New `.agents/skills/aidlc-poc/SKILL.md` shortcut skill (alongside `/aidlc-express`, `/aidlc-bugfix`, `/aidlc-mvp`, `/aidlc-feature`, `/aidlc-security-patch`).
   - Streamlined `.agents/workflows/scopes/aidlc-poc.md` with ultra-light ceremony (`guard_policy`, `sensors`, `learnings`, `summary_confirmation`, `plan_approval`, and `collaborators` all `off`; `review_cap: none`; `skeleton: off`; `runner: true`), keeping human approval gates and the audit trail active.
-  - Added the **PoC Mode Contract**: concise **PoC Brief** (hypothesis, pass/fail success criteria, throwaway boundaries, optional time-box) in `intent-capture`, fast runnable build & smoke verification, and a mandatory **PoC Verdict & Exit Decision** (`Promote to mvp`, `Promote to feature`, `Archive spike`, or `Iterate spike`) wired into `.agents/skills/aidlc/SKILL.md` and `audit-format.md` (`POC_VERDICT`).
+  - Added the **PoC Mode Contract**: concise **PoC Brief** (hypothesis, pass/fail success criteria, throwaway boundaries, optional time-box) in `intent-capture`, fast runnable build & smoke verification, `<record>/construction/poc-verdict.md`, and a mandatory **PoC Verdict & Exit Decision** (`Promote to mvp`, `Promote to feature`, `Archive spike`, or `Iterate spike`) wired into `.agents/skills/aidlc/SKILL.md` and `audit-format.md` (`POC_VERDICT`).
 
 ### Fixed
-- **Pre-`0.5.0` `Plan Approval: off` scope fallback** in `.agents/hooks/aidlc_hook.py`: when a pre-`0.5.0` `aidlc-state.md` omits `- **Plan Approval**:`, `hook_plan_approval_guard()` now reads `plan_approval` from `.agents/workflows/scopes/aidlc-<scope>.md` so legacy `poc` and `express` intents match `.agents/rules/aidlc-core.md` §9.
+- **Pre-`0.5.0` `Plan Approval: off` scope fallback & archived guard** in `.agents/hooks/aidlc_hook.py`: when a pre-`0.5.0` `aidlc-state.md` omits `- **Plan Approval**:`, `hook_plan_approval_guard()` now reads `plan_approval` from `.agents/workflows/scopes/aidlc-<scope>.md` so legacy `poc` and `express` intents match `.agents/rules/aidlc-core.md` §9; intents marked `- **Archived**: true` also bypass the plan-approval guard cleanly.
 - **Archived intent statusline** in `.agents/hooks/lib/usage_ledger.py`: `aidlc_cli.py statusline` now returns `[AI-DLC] idle | <mode>` when the active intent is marked `- **Archived**: true`, matching `session-start` hook behavior.
-- **Scope skeleton consistency**: aligned `aidlc-poc.md` (`skeleton: off`) and `scope-matrix.md` (`workshop` `Skeleton: on`) and added a drift check in `test_scopes.py` verifying `skeleton` across all 11 scopes plus `/aidlc-poc` skill presence.
-- **Repo cleanup**: removed internal `UPGRADE-PLAN-v2.11.5.md` from the repository root and fixed protocol/skill counts in `README.md`.
+- **Scope skeleton & skill-count consistency**: aligned `aidlc-poc.md` (`skeleton: off`) and `scope-matrix.md` (`workshop` `Skeleton: on`), added drift checks in `test_scopes.py` for all 11 scopes' `skeleton` field, `/aidlc-poc` presence, and `README.md` skill count (`43`).
+- **Installer hygiene** in `install.py`: fixed fresh greenfield installs logging `wrote AGENTS.md` / `wrote CLAUDE.md` (instead of `overwrote ... (--force)`), and replaced silent exception suppression with clear warnings.
+- **Repo cleanup**: removed internal `UPGRADE-PLAN-v2.11.5.md` from the repository root and fixed protocol (`14`) and skill (`43`) counts in `README.md`.
 
 ## [0.5.0] - 2026-12-05
 

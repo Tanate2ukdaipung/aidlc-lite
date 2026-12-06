@@ -121,6 +121,12 @@ def run_check(root: Path, allow_dirty: bool = False) -> int:
     rc_head, head_sha, _ = git(root, "rev-parse", "--short", "HEAD")
     if rc_tag == 0 and tag_sha:
         print(f"Git tag     : {tag} -> {tag_sha} (HEAD is {head_sha})")
+        if handoff.is_file() and tag_sha not in handoff.read_text(encoding="utf-8"):
+            msg = f"HANDOFF.md does not mention current tag {tag} commit SHA ({tag_sha})"
+            if allow_dirty:
+                warnings.append(msg)
+            else:
+                errors.append(msg)
     else:
         warnings.append(f"Git tag {tag} does not exist locally yet (HEAD is {head_sha})")
 
@@ -205,10 +211,10 @@ def build_test_prompt(root: Path) -> str:
         f"   - Greenfield: install from `/tmp/aidlc-qa-dist/aidlc-lite-{tag}.tar.gz` into `/tmp/aidlc-qa-green` with `--harness antigravity claude --verify`, then test `--uninstall`.",
         "   - Brownfield: copy `test-workspace/ai-notebook-v3` (if present) into `/tmp/aidlc-qa-brown`, upgrade from the tarball with `--harness antigravity claude --verify`, verify existing user files and `aidlc/` artifacts survive intact, and confirm app tests stay green (`PYTHONPATH=src python3 -m unittest discover -s tests`).",
         "4. **Behavioral Hook & Regression Checks (in `/tmp` brownfield copy)**",
-        "   - Switch hooks to `strict` mode in `.agents/hooks/config.json`.",
+        "   - Switch hooks to `strict` mode in `.agents/hooks/config.json`. (Fixture caveat: neutralize any existing `[Answer]: Approve Plan` in `construction/code-generation/code-generation-questions.md` to `Pending` first so unapproved-plan checks test the guard accurately.)",
         "   - Test pre-`0.5.0` `poc` intent (no `- **Plan Approval**:` line in `aidlc-state.md`): `pre-tool` Write on app code exits `0` via scope frontmatter fallback; explicit `- **Plan Approval**: on` exits `2`.",
         "   - Test `plan stamp` + tamper detection: unapproved/changed plan blocks (`exit 2`).",
-        "   - Test `- **Archived**: true`: `aidlc_cli.py statusline` returns `[AI-DLC] idle | strict` and `session-start` hook returns `{}`.",
+        "   - Test `- **Archived**: true`: `aidlc_cli.py statusline` returns `[AI-DLC] idle | strict`, `session-start` hook returns `{}`, and `pre-tool` plan-approval guard exits `0`.",
         "   - Test running a hook from a nested subfolder (`aidlc/spaces/default/intents/...`): resolves repo root without exit-2 failure.",
         "5. **Methodology & Ergonomics Spot-Check**",
         "   - Review `.agents/skills/aidlc-poc/SKILL.md`, `.agents/workflows/scopes/aidlc-poc.md`, `.agents/skills/aidlc/SKILL.md`, `.agents/workflows/scope-matrix.md`, and `.agents/workflows/knowledge/aidlc-shared/audit-format.md` for contradictions or missing links.",

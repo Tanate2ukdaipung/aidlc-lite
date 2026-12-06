@@ -121,6 +121,10 @@ class TestReleaseBundleAndInstaller(unittest.TestCase):
             check=False,
         )
         self.assertEqual(r_in.returncode, 0, r_in.stdout + "\n" + r_in.stderr)
+        self.assertIn("wrote AGENTS.md", r_in.stdout)
+        self.assertIn("wrote CLAUDE.md", r_in.stdout)
+        self.assertNotIn("overwrote AGENTS.md", r_in.stdout)
+        self.assertNotIn("overwrote CLAUDE.md", r_in.stdout)
         self.assertTrue((target / "AGENTS.md").is_file())
         self.assertTrue((target / "CLAUDE.md").is_file())
         self.assertTrue((target / ".claude" / "settings.json").is_file())

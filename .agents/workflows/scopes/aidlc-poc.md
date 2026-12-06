@@ -44,11 +44,11 @@ Override any switch per intent with `/aidlc --sensors on|off`, `--learnings on|o
    - Keep requirements minimal (happy path + success criteria only).
    - Write a short `code-generation-plan.md`, announce it in one line (`Plan Approval: off`), and build the runnable prototype plus smoke tests that directly exercise the success criteria.
 3. **PoC Exit Decision (after `build-and-test` completes)**:
-   - Summarize the **PoC Verdict** (`Proven` / `Disproven` / `Inconclusive`) against the Success Criteria, then present a structured exit choice via `question-rendering.md`:
-     1. **Promote to `mvp`** — Re-scope this intent with `/aidlc --scope mvp` to carry validated findings into lean production design and testing.
-     2. **Promote to `feature`** — Re-scope this intent with `/aidlc --scope feature` for the full production lifecycle.
-     3. **Archive spike** — Mark the intent `- **Archived**: true` (`intent archive`) and log `POC_VERDICT` + `WORKFLOW_ARCHIVED` in `audit.md` so the spike stays on disk as reference without resuming.
-     4. **Iterate spike** — Loop back with a refined hypothesis.
+   - Write a short `<record>/construction/poc-verdict.md` summarizing the Hypothesis, Success Criteria, Observed Result, **PoC Verdict** (`Proven` / `Disproven` / `Inconclusive`), and Exit Decision, then present a structured exit choice via `question-rendering.md`:
+     1. **Promote to `mvp`** — Re-scope this intent with `/aidlc --scope mvp`, log `POC_VERDICT` + `SCOPE_CHANGED` + `STAGE_JUMPED` in `audit.md`, and continue from the earliest newly added in-scope stage (`feasibility`), carrying the validated spike artifacts forward.
+     2. **Promote to `feature`** — Re-scope this intent with `/aidlc --scope feature`, log `POC_VERDICT` + `SCOPE_CHANGED` + `STAGE_JUMPED` in `audit.md`, and continue from the earliest newly added in-scope stage (`market-research`).
+     3. **Archive spike** — Mark `Status: Completed` + `- **Archived**: true`, clear `active-intent`, and log `POC_VERDICT`, `WORKFLOW_COMPLETED`, and `WORKFLOW_ARCHIVED` in `audit.md` so the completed spike stays on disk as reference without resuming.
+     4. **Iterate spike** — Log `POC_VERDICT` + `STAGE_JUMPED` in `audit.md` and loop back to `intent-capture` (for a new hypothesis) or `requirements-analysis` (for a refined hypothesis on the same goal).
 
 ## Why these stages, why skip those
 
@@ -57,4 +57,4 @@ A proof of concept answers one question — "can this work?" — so it keeps onl
 ## Membership
 
 Keyword triggers: `proof of concept`, `prototype`, `poc`, `spike` (or invoke directly via `/aidlc-poc`).
-Initialization (3 stages) plus the 5-stage feasibility path execute (8 stages total); everything else is SKIP.
+Initialization (3 stages) plus the 5-stage spike path execute (8 stages total); everything else is SKIP.

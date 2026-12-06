@@ -79,8 +79,8 @@ def read_version(source_root: Path) -> str:
             ver = json.loads(cfg_path.read_text(encoding="utf-8")).get("version")
             if isinstance(ver, str) and ver.strip():
                 return ver.strip()
-        except Exception:
-            pass
+        except (OSError, ValueError) as exc:
+            print(f"[aidlc-lite] warning: could not read version from {cfg_path}: {exc}", file=sys.stderr)
     return "0.5.1"
 
 
@@ -231,10 +231,11 @@ def _install_agents_md(src_root: Path, target_root: Path, *, force: bool, dry_ru
         return "skipped AGENTS.md (not in source)"
     src_text = src.read_text(encoding="utf-8")
 
-    if not dst.is_file() or force:
+    existed = dst.is_file()
+    if not existed or force:
         if not dry_run:
             dst.write_text(src_text, encoding="utf-8")
-        return "wrote AGENTS.md" if not dst.is_file() else "overwrote AGENTS.md (--force)"
+        return "overwrote AGENTS.md (--force)" if existed else "wrote AGENTS.md"
 
     cur = dst.read_text(encoding="utf-8")
     if cur.lstrip().startswith("# AI-DLC Lite ("):
@@ -255,10 +256,11 @@ def _install_claude_md(src_root: Path, target_root: Path, *, force: bool, dry_ru
     dst = target_root / "CLAUDE.md"
     src_text = src.read_text(encoding="utf-8") if src.is_file() else "@AGENTS.md\n"
 
-    if not dst.is_file() or force:
+    existed = dst.is_file()
+    if not existed or force:
         if not dry_run:
             dst.write_text(src_text, encoding="utf-8")
-        return "wrote CLAUDE.md" if not dst.is_file() else "overwrote CLAUDE.md (--force)"
+        return "overwrote CLAUDE.md (--force)" if existed else "wrote CLAUDE.md"
 
     cur = dst.read_text(encoding="utf-8")
     if "@AGENTS.md" in cur and MD_MANAGED_BEGIN not in cur:
@@ -505,8 +507,8 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
                     else:
                         hj.unlink()
                 print(f"  - {prefix}cleaned aidlc-lite entry from .agents/hooks.json")
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"  - {prefix}warning: skipped .agents/hooks.json cleanup ({exc})")
 
     # Clean managed blocks from AGENTS.md and CLAUDE.md
     for md_name in ("AGENTS.md", "CLAUDE.md"):

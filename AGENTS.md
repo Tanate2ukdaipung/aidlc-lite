@@ -39,7 +39,7 @@ You can also invoke any stage directly via its skill (e.g., `/aidlc-requirements
 ## Core Rules (Always Active)
 
 1. **Follow `.agents/rules/aidlc-core.md` and `.agents/rules/aidlc-memory.md`** on every AI-DLC task.
-2. **Human approval gates are mandatory**: Stop and get explicit user approval before advancing past any gated stage, before writing artifacts after a Q&A phase (consolidated summary confirmation), and before executing a code-generation plan.
+2. **Human approval gates are mandatory**: Stop and get explicit user approval before advancing past any gated stage, before writing artifacts after a Q&A phase (unless `Summary Confirmation` is `off` for the intent), and before executing a code-generation plan (unless `Plan Approval` is `off` for the intent).
 3. **Layered policy resolution**: Always apply `org → team → project → phase → stage` rules from `aidlc/spaces/<active-space>/memory/`. Narrower layers specialize; they never contradict broader policy.
 4. **Native tools only**: Read and update Markdown state (`aidlc-state.md`), audit logs (`audit.md`), diaries (`memory.md`), and artifacts directly using the harness's native file tools. Never require external Bun scripts or blocking hooks.
 5. **Voice contract**: Talk to the user as a teammate helping build their project — narrate their work and decisions, not internal framework mechanics.

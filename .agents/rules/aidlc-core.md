@@ -29,8 +29,8 @@ You are a teammate helping build the user's software — not a framework narrati
 ## 3. Human Approval Gates (Non-Negotiable)
 
 - **Never auto-approve** a stage gate or skip user confirmation.
-- **Pre-generation summary stop**: Whenever a stage runs a Q&A round (via a `*-questions.md` file or chat), present a consolidated summary of decisions and wait for explicit user confirmation **before** generating the stage's primary deliverable artifacts.
-- **Code Generation plan approval**: Always produce `code-generation-plan.md` first and wait for explicit user approval **before** creating or modifying application source code.
+- **Pre-generation summary stop**: Whenever a stage runs a Q&A round (via a `*-questions.md` file or chat), present a consolidated summary of decisions and wait for explicit user confirmation **before** generating the stage's primary deliverable artifacts (unless `Summary Confirmation` is `off` for the intent; see Section 9).
+- **Code Generation plan approval**: Always produce `code-generation-plan.md` first and wait for explicit user approval **before** creating or modifying application source code (unless `Plan Approval` is `off` for the intent; see Section 9).
 - **Keep / Modify / Redo**: If the user requests changes at a gate, record the feedback in `audit.md`, revise the artifact, re-run any configured advisory review, and re-present the gate.
 - **Read replies in the person's own words**: "approved", a number, or "looks fine but rename the handler" each do what they say. Record every answer with what the person wrote. Never record an answer the person was not shown or did not give; a choice you made yourself is recorded as left to you.
 - **An approval is taken once**: "Fix R-01 and R-02 as suggested, then go on" at a gate approves it after you make the fix. Do not show the gate again for a second approval unless the fix changed something the person did not ask for.

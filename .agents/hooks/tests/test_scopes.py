@@ -83,6 +83,13 @@ class TestScopes(unittest.TestCase):
         self.assertIn("Promote", poc_text)
         self.assertIn("Archive", poc_text)
 
+    def test_readme_skill_count_matches_disk(self) -> None:
+        actual = len(list((REPO_ROOT / ".agents" / "skills").glob("*/SKILL.md")))
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        m = re.search(r"#\s+(\d+)\s+Agent Skills", readme)
+        self.assertIsNotNone(m, "README.md missing '# <N> Agent Skills' line")
+        self.assertEqual(int(m.group(1)), actual, f"README.md claims {m.group(1)} Agent Skills, disk has {actual}")
+
 
 if __name__ == "__main__":
     unittest.main()

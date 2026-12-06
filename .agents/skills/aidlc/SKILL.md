@@ -164,7 +164,7 @@ Before marking the stage `[?]` and presenting the approval gate:
   3. Append `GATE_APPROVED` and `STAGE_COMPLETED` to `audit.md`.
   4. If crossing a phase boundary, update `Phase Progress` and append `PHASE_COMPLETED` + `PHASE_STARTED`.
   5. If no more `EXECUTE` stages remain:
-     - When the active scope is **`poc`**, present the **PoC Verdict & Exit Decision** per `.agents/workflows/scopes/aidlc-poc.md` (`Promote to mvp`, `Promote to feature`, `Archive spike`, or `Iterate spike`) via `question-rendering.md`, log `POC_VERDICT` in `audit.md`, and act on the user's choice (`--scope mvp|feature`, `intent archive`, or loop back).
+     - When the active scope is **`poc`**, write `<record>/construction/poc-verdict.md` and present the **PoC Verdict & Exit Decision** per `.agents/workflows/scopes/aidlc-poc.md` (`Promote to mvp`, `Promote to feature`, `Archive spike`, or `Iterate spike`) via `question-rendering.md`, log `POC_VERDICT` in `audit.md`, and act on the user's choice (`--scope mvp|feature` + `SCOPE_CHANGED` + `STAGE_JUMPED` to the earliest new stage; `Status: Completed` + `WORKFLOW_COMPLETED` + archive with `WORKFLOW_ARCHIVED`; or `STAGE_JUMPED` back to `intent-capture`/`requirements-analysis`).
      - Otherwise, mark `Status: Completed`, append `WORKFLOW_COMPLETED`, present a clean completion summary with all key artifact paths, and stop.
   6. Otherwise proceed to the next in-scope stage.
 

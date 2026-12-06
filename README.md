@@ -48,7 +48,7 @@ aidlc-lite/
 │   ├── rules/                       # Always-on methodology & layered memory rules
 │   │   ├── aidlc-core.md
 │   │   └── aidlc-memory.md
-│   ├── skills/                      # 44 Agent Skills (zero bun)
+│   ├── skills/                      # 43 Agent Skills (zero bun)
 │   │   ├── aidlc/                   # Main orchestrator + universal question-rendering annex
 │   │   ├── aidlc-init/              # Workspace init runner
 │   │   ├── aidlc-compose/           # Adaptive workflow composer

@@ -1058,6 +1058,22 @@ class TestAidlcLiteHooks(unittest.TestCase):
         self.assertEqual(code_on, 2)
         self.assertEqual(out_on.get("decision"), "block")
 
+    def test_archived_intent_skips_plan_approval_guard(self) -> None:
+        state_file = self.record / "aidlc-state.md"
+        state_file.write_text(
+            state_file.read_text(encoding="utf-8") + "- **Archived**: true\n",
+            encoding="utf-8",
+        )
+        src_file = self.tmp / "src" / "archived_check.py"
+        code, out, _ = invoke_hook(
+            "claude",
+            "pre-tool",
+            {"cwd": str(self.tmp), "tool_name": "Write", "tool_input": {"file_path": str(src_file)}},
+            env_extra={"AIDLC_HOOK_MODE": "strict"},
+        )
+        self.assertEqual(code, 0, f"Archived intent should bypass plan approval guard, got {out}")
+        self.assertEqual(out, {})
+
 
 if __name__ == "__main__":
     unittest.main()

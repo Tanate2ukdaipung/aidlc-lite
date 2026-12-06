@@ -8,7 +8,7 @@ This guide documents the exact engineering conventions, verification gates, and 
 
 1. **Zero runtime dependencies**: Pure Markdown methodology + Python 3 standard library only. Never introduce `bun`, `node`, `npm`, `pip` packages, or compiled binaries into the core toolset or installer.
 2. **Cross-harness parity**: Changes to hook invocations, workspace-root resolution, or fail-open behavior must stay aligned across all 8 harness adapters under `.agents/hooks/adapters/` and `.agents/hooks.json`. Canonical command builders live in `.agents/hooks/enable.py` and are drift-tested in `.agents/hooks/tests/test_hooks.py`.
-3. **Human approval gates stay mandatory**: Even in low-ceremony scopes (such as `poc`), human approval gates and the append-only audit trail remain active.
+3. **Human approval gates stay mandatory**: Even in low-ceremony scopes (such as `poc`, where optional sub-stops like `Summary Confirmation` or `Plan Approval` default to `off`), human stage-approval gates and the append-only audit trail remain active.
 4. **SHA-256 Git repository**: This repository uses `object-format=sha256`. CI workflows (see `.github/workflows/release.yml`) must use native `git clone` rather than actions that assume SHA-1.
 5. **Never mutate `test-workspace/` fixtures in place**: Any live upgrade, hook, or workflow smoke test must copy `test-workspace/<project>` into a temporary directory under `/tmp` and clean it up afterward.
 6. **Clean release bundles**: `scripts/build_release.py` packages **strictly git-tracked files** matching `ROOT_INCLUDE_FILES`, `.agents/`, and `aidlc/spaces/default/memory/`. Maintainer docs (`CONTRIBUTING.md`, `HANDOFF.md`), `scripts/`, `dist/`, and `test-workspace/` are intentionally excluded from user installation tarballs.

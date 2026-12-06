@@ -806,6 +806,8 @@ def hook_plan_approval_guard(root: Path, file_path: str) -> Optional[str]:
     if not record_dir:
         return None
     state_fields = parse_state_fields(record_dir / "aidlc-state.md")
+    if state_fields.get("Archived", "").strip().lower() == "true":
+        return None
     if not is_code_generation_active(state_fields):
         return None
 
