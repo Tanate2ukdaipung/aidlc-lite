@@ -38,7 +38,7 @@ deduplicate timestamp fields produced by older versions.
 | `CEREMONY_CHANGED` | A ceremony switch (sensors, learnings, summary confirmation, plan approval, collaborators, guard policy) changed | Timestamp, Setting, Old, New | `/aidlc --<setting>` |
 | `PROJECT_TYPE_CHANGED` | Project type set to greenfield or brownfield | Timestamp, Old, New | `/aidlc --project-type` |
 | `STAGE_SKIPPED_BY_USER` / `STAGE_ADDED_BY_USER` | The person removed or added a stage in the plan | Timestamp, Stage | `/aidlc --skip` / `--add` |
-| `WORKFLOW_ARCHIVED` / `WORKFLOW_UNARCHIVED` | An unfinished intent was retired or restored | Timestamp | `/aidlc intent archive` / `unarchive` |
+| `WORKFLOW_ARCHIVED` / `WORKFLOW_UNARCHIVED` | An intent was retired or restored | Timestamp | `/aidlc intent archive` / `unarchive` |
 | `REPO_ADDED` | A repo joined the work | Timestamp, Repo, Reason | `aidlc_cli.py workspace add-repo` |
 | `POC_VERDICT` | PoC spike reached its exit decision (`Proven` / `Disproven` / `Inconclusive`, plus Promote / Archive / Iterate choice) | Timestamp, Verdict, Action | `/aidlc-poc` / `poc` exit gate |
 

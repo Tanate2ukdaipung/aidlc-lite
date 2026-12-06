@@ -362,8 +362,8 @@ def _parse_state_brief(state_path: Path) -> Dict[str, Any]:
         m = re.search(rf"(?mi)^\s*[-*]\s*\*\*{re.escape(key)}\*\*\s*:\s*(.+)$", text)
         if m:
             fields[key] = m.group(1).strip().strip("`")
-    done = len(re.findall(r"(?m)^\s*-\s*\[[xS]\]\s+", text))
-    total = len(re.findall(r"(?m)^\s*-\s*\[[ x\-?RS]\]\s+", text))
+    done = len(re.findall(r"(?m)^\s*-\s*\[x\]\s+", text))
+    total = len(re.findall(r"(?m)^\s*-\s*\[[ x\-?R]\]\s+", text))
     return {"fields": fields, "done": done, "total": total}
 
 

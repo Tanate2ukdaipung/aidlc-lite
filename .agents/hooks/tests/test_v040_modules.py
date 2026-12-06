@@ -517,8 +517,17 @@ class TestV040TeamScaleModules(unittest.TestCase):
         self.assertEqual(r_sl1.returncode, 0)
         self.assertIn("22.0k tok (~$", r_sl1.stdout)
 
-        # Archived intent renders as idle in statusline
+        # Statusline excludes [S] skipped stages from its (done/total) progress count
         st_path = self.record / "aidlc-state.md"
+        st_path.write_text(
+            st_path.read_text(encoding="utf-8") + "- [S] market-research\n- [S] feasibility\n",
+            encoding="utf-8",
+        )
+        r_sl_skip = run_cli(self.tmp, "statusline")
+        self.assertEqual(r_sl_skip.returncode, 0)
+        self.assertIn("code-generation (2/4)", r_sl_skip.stdout)
+
+        # Archived intent renders as idle in statusline
         st_path.write_text(st_path.read_text(encoding="utf-8") + "- **Archived**: true\n", encoding="utf-8")
         r_sl_arch = run_cli(self.tmp, "statusline")
         self.assertEqual(r_sl_arch.returncode, 0)

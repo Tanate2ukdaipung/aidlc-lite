@@ -90,6 +90,17 @@ class TestScopes(unittest.TestCase):
         self.assertIsNotNone(m, "README.md missing '# <N> Agent Skills' line")
         self.assertEqual(int(m.group(1)), actual, f"README.md claims {m.group(1)} Agent Skills, disk has {actual}")
 
+    def test_poc_promote_and_scope_change_reapply_ceremony(self) -> None:
+        poc_text = (WORKFLOWS / "scopes" / "aidlc-poc.md").read_text(encoding="utf-8")
+        self.assertIn("re-apply", poc_text.lower())
+        self.assertIn("CEREMONY_CHANGED", poc_text)
+        self.assertIn("Scope Configuration", poc_text)
+        self.assertIn("Invalidated Downstream Artifacts", poc_text)
+
+        skill_text = (REPO_ROOT / ".agents" / "skills" / "aidlc" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("re-apply the new scope's frontmatter defaults", skill_text)
+        self.assertIn("CEREMONY_CHANGED", skill_text)
+
 
 if __name__ == "__main__":
     unittest.main()
