@@ -729,6 +729,11 @@ def hook_gate_readiness(root: Path, file_path: str, payload: Dict[str, Any], *, 
         missing_for_stage: List[str] = []
         stage_dir = record_dir / phase / slug
         for stem in stems:
+            # Under v0.6.0 Risk-Gated Propose-First (stage-protocol.md §3.2), `*-questions.md`
+            # files are optional when <= 4 inline questions or 0 blocking questions ran
+            # (except `code-generation-questions.md` when Plan Approval is active).
+            if stem.endswith("-questions") and stem != "code-generation-questions":
+                continue
             fname = produces_to_filename(stem)
             direct_ok = (stage_dir / fname).is_file()
             unit_ok = phase == "construction" and any((record_dir / "construction").glob(f"*/{slug}/{fname}"))

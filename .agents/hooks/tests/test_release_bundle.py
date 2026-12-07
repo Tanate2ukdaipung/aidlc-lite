@@ -150,6 +150,38 @@ class TestReleaseBundleAndInstaller(unittest.TestCase):
         self.assertFalse((target / ".claude").exists())
         self.assertTrue((target / "aidlc" / "spaces" / "default" / "memory" / "org.md").is_file())
 
+        # M1 regression: user-modified shipped AGENTS.md must survive BOTH upgrade and --uninstall
+        mod_target = self.tmp / "greenfield-modified"
+        mod_target.mkdir()
+        r_m1 = subprocess.run(
+            [sys.executable, str(INSTALL_SCRIPT), "--from-archive", str(zip_path), str(mod_target), "--harness", "claude"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_m1.returncode, 0, r_m1.stdout + "\n" + r_m1.stderr)
+        agents_p = mod_target / "AGENTS.md"
+        agents_p.write_text(agents_p.read_text(encoding="utf-8") + "\n## My Team Notes\nKeep this.\n", encoding="utf-8")
+        # Upgrade must preserve user addition
+        r_m1_up = subprocess.run(
+            [sys.executable, str(INSTALL_SCRIPT), "--from-archive", str(zip_path), str(mod_target)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_m1_up.returncode, 0, r_m1_up.stdout + "\n" + r_m1_up.stderr)
+        self.assertIn("## My Team Notes\nKeep this.", agents_p.read_text(encoding="utf-8"))
+        # Uninstall must NOT delete modified AGENTS.md
+        r_m1_un = subprocess.run(
+            [sys.executable, str(INSTALL_SCRIPT), str(mod_target), "--uninstall"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_m1_un.returncode, 0, r_m1_un.stdout + "\n" + r_m1_un.stderr)
+        self.assertTrue(agents_p.is_file(), "M1: uninstall deleted user-modified AGENTS.md")
+        self.assertIn("## My Team Notes\nKeep this.", agents_p.read_text(encoding="utf-8"))
+
     def test_install_brownfield_preserves_user_files_and_is_idempotent(self) -> None:
         target = self.tmp / "brownfield"
         (target / ".agents").mkdir(parents=True)

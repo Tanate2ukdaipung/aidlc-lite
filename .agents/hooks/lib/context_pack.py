@@ -34,9 +34,13 @@ def strip_template_stub(text: str) -> str:
             kept_sections.append((current_heading, body_clean))
 
     in_intro = True
+    saw_intro_quote = False
     for raw in lines:
         s = raw.strip()
         if not s:
+            if saw_intro_quote:
+                # A blank line ends the top template doc blockquote; later `>` lines are user rules.
+                in_intro = False
             if current_body and current_body[-1] != "":
                 current_body.append("")
             continue
@@ -44,7 +48,8 @@ def strip_template_stub(text: str) -> str:
             # Top-level file title
             continue
         if in_intro and s.startswith(">"):
-            # Template instruction blockquote at top of memory file
+            # Template instruction blockquote immediately under the file title
+            saw_intro_quote = True
             continue
         if s.startswith("## "):
             in_intro = False
@@ -75,9 +80,10 @@ def _detect_phase(record_dir: Optional[Path]) -> str:
     if not st.is_file():
         return ""
     text = st.read_text(encoding="utf-8", errors="ignore")
-    m = re.search(r"(?mi)^\s*[-*]\s*\*\*Current Phase\*\*\s*:\s*(.+)$", text)
-    if m:
-        return m.group(1).strip().strip("`").lower()
+    for key in ("Lifecycle Phase", "Current Phase"):
+        m = re.search(rf"(?mi)^\s*[-*]\s*\*\*{re.escape(key)}\*\*\s*:\s*(.+)$", text)
+        if m:
+            return m.group(1).strip().strip("`").lower()
     return ""
 
 
@@ -90,6 +96,9 @@ def build_context_pack(
     """Assemble compact context digest skipping unmodified memory template stubs."""
     active_phase = (phase or "").strip().lower() or _detect_phase(record_dir)
     mem_dir = root / "aidlc" / "spaces" / space / "memory"
+    warnings: List[str] = []
+    if not mem_dir.is_dir():
+        warnings.append(f"Space `{space}` memory directory not found: {mem_dir}")
 
     memory_candidates: List[tuple[str, Path]] = [
         ("Org Rules", mem_dir / "org.md"),
@@ -103,8 +112,14 @@ def build_context_pack(
     skipped_stubs: List[str] = []
     sections: List[str] = [f"# AI-DLC Context Pack (space: `{space}`" + (f", phase: `{active_phase}`" if active_phase else "") + ")", ""]
 
+    def _rel(p: Path, fallback: str) -> str:
+        try:
+            return str(p.relative_to(root))
+        except ValueError:
+            return fallback
+
     for label, path in memory_candidates:
-        rel = str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
+        rel = _rel(path, str(path))
         if not path.is_file():
             continue
         raw = path.read_text(encoding="utf-8", errors="ignore")
@@ -120,7 +135,7 @@ def build_context_pack(
             p = record_dir / fname
             if not p.is_file():
                 continue
-            rel = str(p.relative_to(root)) if p.is_relative_to(root) else fname
+            rel = _rel(p, fname)
             body = p.read_text(encoding="utf-8", errors="ignore").strip()
             if not body:
                 skipped_stubs.append(rel)
@@ -130,6 +145,8 @@ def build_context_pack(
 
     if skipped_stubs:
         sections.append(f"_Skipped unmodified template stub(s): {', '.join(skipped_stubs)}_")
+    for w in warnings:
+        sections.append(f"_Warning: {w}_")
 
     markdown = "\n".join(sections).strip() + "\n"
     return {
@@ -137,6 +154,7 @@ def build_context_pack(
         "phase": active_phase or None,
         "included_files": included_files,
         "skipped_stubs": skipped_stubs,
+        "warnings": warnings,
         "char_count": len(markdown),
         "est_tokens": max(1, len(markdown) // 4),
         "markdown": markdown,

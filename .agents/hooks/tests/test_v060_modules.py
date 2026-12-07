@@ -44,10 +44,11 @@ class TestV060QualityLockedModules(unittest.TestCase):
         self.record = self.space_dir / "intents" / self.intent
         self.record.mkdir(parents=True, exist_ok=True)
 
+        # Use canonical state-template.md field (`Lifecycle Phase`, M2 regression)
         (self.record / "aidlc-state.md").write_text(
             "# AI-DLC State\n\n"
             "- **Scope**: express\n"
-            "- **Current Phase**: inception\n"
+            "- **Lifecycle Phase**: INCEPTION\n"
             "- **Current Stage**: requirements-analysis\n"
             "- **Test Strategy**: Minimal\n",
             encoding="utf-8",
@@ -165,9 +166,9 @@ class TestV060QualityLockedModules(unittest.TestCase):
         added1 = usage_ledger.fold_transcript(self.tmp, "claude", {"transcript_path": str(tp)})
         self.assertEqual(added1, 1)
 
-        # Transition active state to construction and fold a second turn
+        # Transition active state to CONSTRUCTION (canonical Lifecycle Phase) and fold a second turn
         st = self.record / "aidlc-state.md"
-        st.write_text(st.read_text(encoding="utf-8").replace("inception", "construction"), encoding="utf-8")
+        st.write_text(st.read_text(encoding="utf-8").replace("INCEPTION", "CONSTRUCTION"), encoding="utf-8")
         with tp.open("a", encoding="utf-8") as fh:
             fh.write(
                 json.dumps({"model": "claude-sonnet-4-20250514", "usage": {"input_tokens": 5000, "output_tokens": 1000}}) + "\n"
@@ -184,6 +185,85 @@ class TestV060QualityLockedModules(unittest.TestCase):
         self.assertEqual(e_data["building_tokens"], 6000)
         self.assertEqual(e_data["planning_pct"], 40.0)
         self.assertEqual(e_data["building_pct"], 60.0)
+
+    def test_stage_checks_unknown_stage_fails_and_fence_line_numbers_preserved(self) -> None:
+        # M4: typo'd stage slug must fail with rc=1
+        res_bad = run_cli(self.tmp, "check", "requirments-analysis", "--json")
+        self.assertEqual(res_bad.returncode, 1)
+        self.assertFalse(json.loads(res_bad.stdout)["ok"])
+
+        # m1 + m2: ~~~ fences, 4-backtick fences, exact line numbers, ftp:// scheme, "No TODO" prose
+        req_dir = self.record / "inception" / "requirements-analysis"
+        req_dir.mkdir(parents=True)
+        content = "\n".join([
+            "# Requirements",          # line 1
+            "No TODO markers remain.",  # line 2 (must NOT flag)
+            "See [ftp](ftp://example.com/a).",  # line 3 (must NOT flag)
+            "~~~",                     # line 4
+            "TBD inside tilde fence",  # line 5
+            "~~~",                     # line 6
+            "````markdown",            # line 7
+            "```",                     # line 8
+            "TODO inside 4-backtick",  # line 9
+            "```",                     # line 10
+            "````",                    # line 11
+            "Real TBD on line 12.",    # line 12 (MUST flag with :12!)
+            "```",                     # line 13 (unclosed fence)
+            "TODO inside unclosed",    # line 14 (must NOT flag)
+        ])
+        (req_dir / "requirements.md").write_text(content + "\n", encoding="utf-8")
+        res = run_cli(self.tmp, "check", "requirements-analysis", "--json")
+        self.assertEqual(res.returncode, 1)
+        errs = json.loads(res.stdout)["errors"]
+        self.assertEqual(len(errs), 1, f"Expected exactly 1 error on line 12, got: {errs}")
+        self.assertIn(":12 ", errs[0])
+
+        # m3: both flat and per-unit construction files are checked
+        flat_cg = self.record / "construction" / "code-generation"
+        flat_cg.mkdir(parents=True)
+        (flat_cg / "code-generation-plan.md").write_text("# Plan\nDone.\n", encoding="utf-8")
+        (flat_cg / "code-generation-questions.md").write_text("[Answer]: Approve Plan\n", encoding="utf-8")
+        (flat_cg / "unit-test-instructions.md").write_text("# Tests\nRun unittest.\n", encoding="utf-8")
+        unit_cg = self.record / "construction" / "unit-01" / "code-generation"
+        unit_cg.mkdir(parents=True)
+        (unit_cg / "code-generation-plan.md").write_text("# Unit Plan\nTBD implement.\n", encoding="utf-8")
+        res_cg = run_cli(self.tmp, "check", "code-generation", "--json")
+        self.assertEqual(res_cg.returncode, 1)
+        self.assertTrue(any("unit-01" in e for e in json.loads(res_cg.stdout)["errors"]))
+
+    def test_usage_handles_non_dict_jsonl_and_initialization_phase(self) -> None:
+        # m4 + m5: non-dict JSONL lines & bad usd do not crash; initialization counts in totals
+        ledger = self.tmp / "aidlc" / ".aidlc-usage.jsonl"
+        ledger.write_text(
+            '[1, 2, 3]\n"just-a-string"\n'
+            + json.dumps({"model": "m", "phase": "initialization", "input_tokens": 1000, "output_tokens": 0, "estimated_usd": "bad"}) + "\n"
+            + json.dumps({"model": "m", "phase": "construction", "input_tokens": 3000, "output_tokens": 0, "estimated_usd": 0.01}) + "\n",
+            encoding="utf-8",
+        )
+        r_u = run_cli(self.tmp, "usage", "--json")
+        self.assertEqual(r_u.returncode, 0, r_u.stderr)
+        self.assertEqual(json.loads(r_u.stdout)["total_tokens"], 4000)
+
+        r_p = run_cli(self.tmp, "usage", "--by-phase", "--json")
+        self.assertEqual(r_p.returncode, 0, r_p.stderr)
+        pd = json.loads(r_p.stdout)
+        self.assertEqual(pd["total_tokens"], 4000)
+        self.assertEqual(pd["other_tokens"], 1000)
+        self.assertEqual(pd["building_pct"], 75.0)
+
+        r_sl = run_cli(self.tmp, "statusline")
+        self.assertEqual(r_sl.returncode, 0, r_sl.stderr)
+
+    def test_context_pack_keeps_user_blockquote_and_warns_unknown_space(self) -> None:
+        # m6: blockquote rule after blank line before first ## is kept
+        proj_md = self.space_dir / "memory" / "project.md"
+        proj_md.write_text("# Project Rules\n\n> Template intro\n\n> Always sign commits.\n\n## Code Style\n", encoding="utf-8")
+        pack = context_pack.build_context_pack(self.tmp, space="default", record_dir=self.record)
+        self.assertIn("Always sign commits.", pack["markdown"])
+
+        # Unknown space reports a clear warning
+        pack_missing = context_pack.build_context_pack(self.tmp, space="nonexistent-space", record_dir=None)
+        self.assertTrue(pack_missing["warnings"])
 
 
 if __name__ == "__main__":

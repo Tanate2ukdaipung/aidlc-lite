@@ -68,8 +68,44 @@ def _read_state_field(record_dir: Path, key: str) -> str:
     return m.group(1).strip().strip("`") if m else ""
 
 
-def _strip_fenced_code(text: str) -> str:
-    return re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+def _rel_label(path: Path, base: Path) -> str:
+    try:
+        return str(path.relative_to(base))
+    except ValueError:
+        return path.name
+
+
+def _mask_fenced_code_lines(text: str) -> List[str]:
+    """Return lines with CommonMark fenced code blocks (backticks & tildes, nested or unclosed) blanked out.
+
+    Preserves exact 1-based line numbers for all lines outside fenced blocks.
+    """
+    out: List[str] = []
+    open_char: Optional[str] = None
+    open_len = 0
+    for line in text.splitlines():
+        m = re.match(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$", line)
+        if open_char is None:
+            if m:
+                fence = m.group(1)
+                info = m.group(2)
+                # CommonMark: backtick fence info string cannot contain backticks
+                if fence[0] == "`" and "`" in info:
+                    out.append(line)
+                    continue
+                open_char = fence[0]
+                open_len = len(fence)
+                out.append("")
+                continue
+            out.append(line)
+        else:
+            # Closing fence: same char, length >= open_len, only optional trailing spaces
+            close_m = re.match(rf"^[ ]{{0,3}}{re.escape(open_char)}{{{open_len},}}[ \t]*$", line)
+            if close_m:
+                open_char = None
+                open_len = 0
+            out.append("")
+    return out
 
 
 def _strip_inline_code(text: str) -> str:
@@ -88,15 +124,15 @@ def _check_markdown_file(
     except OSError as exc:
         return [f"Could not read {md_path.name}: {exc}"], []
 
-    rel_label = str(md_path.relative_to(record_dir)) if md_path.is_relative_to(record_dir) else md_path.name
+    rel_label = _rel_label(md_path, record_dir)
     if not raw.strip():
         return [f"Empty artifact: {rel_label}"], []
 
-    cleaned = _strip_fenced_code(raw)
+    masked_lines = _mask_fenced_code_lines(raw)
     is_questions = md_path.name.endswith("-questions.md")
 
-    # 1. Placeholders
-    for lineno, line in enumerate(cleaned.splitlines(), start=1):
+    # 1. Placeholders (exact 1-based line numbers preserved)
+    for lineno, line in enumerate(masked_lines, start=1):
         no_code = _strip_inline_code(line)
         if re.match(r"^\s*\[Answer\]:\s*$", no_code):
             msg = f"{rel_label}:{lineno} has blank `[Answer]:` placeholder"
@@ -104,24 +140,22 @@ def _check_markdown_file(
                 errors.append(msg)
             else:
                 warnings.append(msg)
-        if re.search(r"\b(TBD|TODO)\b", no_code):
-            errors.append(f"{rel_label}:{lineno} contains unresolved TBD/TODO marker")
+        if re.search(r"(?<!\bno )(?<!\bzero )(?<!\bwithout )\b(TBD|TODO)\b", no_code, re.IGNORECASE):
+            # Only flag uppercase TBD/TODO markers (avoid lowercase prose like "todo list")
+            if re.search(r"\b(TBD|TODO)\b", no_code) and not re.search(r"\b(?:no|zero|without)\s+(?:TBD|TODO)\b", no_code, re.IGNORECASE):
+                errors.append(f"{rel_label}:{lineno} contains unresolved TBD/TODO marker")
         if re.search(r"\{\{[^{}\n]+\}\}", no_code):
             errors.append(f"{rel_label}:{lineno} contains unresolved template token `{{{{...}}}}`")
 
     # 2. Broken relative Markdown links
-    for lineno, line in enumerate(cleaned.splitlines(), start=1):
+    for lineno, line in enumerate(masked_lines, start=1):
         no_code = _strip_inline_code(line)
         for m in re.finditer(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)", no_code):
             target = m.group(1).strip()
             if (
                 not target
                 or target.startswith("#")
-                or target.startswith("http://")
-                or target.startswith("https://")
-                or target.startswith("mailto:")
-                or target.startswith("file://")
-                or target.startswith("conversation://")
+                or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target)
                 or "<" in target
                 or "*" in target
             ):
@@ -237,7 +271,7 @@ def check_stage(root: Path, record_dir: Path, stage_slug: str) -> Dict[str, Any]
     if stage_file:
         phase, produces = _parse_frontmatter(stage_file)
     else:
-        warnings.append(f"Stage definition not found under .agents/workflows/stages/*/{stage_slug}.md")
+        errors.append(f"Unknown stage `{stage_slug}`: definition not found under .agents/workflows/stages/*/{stage_slug}.md")
 
     test_strategy = _read_state_field(record_dir, "Test Strategy")
     space_dir = record_dir.parent.parent  # aidlc/spaces/<space>
@@ -277,10 +311,11 @@ def check_stage(root: Path, record_dir: Path, stage_slug: str) -> Dict[str, Any]
             found_list: List[Path] = []
             if direct.is_file():
                 found_list.append(direct)
-            elif rel_rec.is_file():
+            if rel_rec.is_file() and rel_rec != direct:
                 found_list.append(rel_rec)
-            elif unit_matches:
-                found_list.extend(unit_matches)
+            for um in unit_matches:
+                if um not in found_list:
+                    found_list.append(um)
 
             if not found_list:
                 if not is_optional_questions:
@@ -312,18 +347,14 @@ def check_stage(root: Path, record_dir: Path, stage_slug: str) -> Dict[str, Any]
         if resolved in seen:
             continue
         seen.add(resolved)
-        checked_files.append(
-            str(md_path.relative_to(record_dir)) if md_path.is_relative_to(record_dir) else md_path.name
-        )
+        checked_files.append(_rel_label(md_path, record_dir))
         e, w = _check_markdown_file(md_path, record_dir, root)
         errors.extend(e)
         warnings.extend(w)
 
     # 3. Validate traceability.json targets
     for tp in candidate_trace_files:
-        checked_files.append(
-            str(tp.relative_to(record_dir)) if tp.is_relative_to(record_dir) else tp.name
-        )
+        checked_files.append(_rel_label(tp, record_dir))
         errors.extend(_check_traceability_json(tp, root, record_dir))
 
     # 4. Surface unconfirmed `assumed` decisions from decisions.md

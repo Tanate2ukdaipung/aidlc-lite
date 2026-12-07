@@ -20,11 +20,12 @@ In AI-DLC Lite, you maintain workflow bookkeeping directly in Markdown using nat
 
 ## Asking Good Questions
 
-- Write ordinary questions in `<record>/<phase>/<stage>/<stage>-questions.md` using `[Answer]:` tags with lettered options `A`–`E` plus `X. Other (please specify)`. The file is the source of truth.
-- Offer the **tri-mode flow** (via `.agents/skills/aidlc/question-rendering.md`): **Guide me** (interactive walkthrough), **I'll edit the file** (direct edits), or **Chat** (freeform discussion). All three converge on the questions file.
-- Present a **consolidated summary confirmation** before generating primary artifacts whenever a stage ran Q&A.
+- Follow `stage-protocol.md` §3 (**Risk-Gated Propose-First**): check `<record>/decisions.md`, `project.md`, and `codekb/` first so settled choices are never re-asked. Always ask high-impact / irreversible unknowns; infer reversible/local defaults into `## Assumptions` + `decisions.md` (`assumed`).
+- When a stage has **1–4 blocking questions** (and `--qa-mode file` is not set), ask them **inline in one compact turn** via `.agents/skills/aidlc/question-rendering.md` (skipping the Tri-Mode meta-question) and record confirmed answers in `<record>/decisions.md`.
+- When a stage has **> 4 questions** (or `--qa-mode file` is requested), write `<record>/<phase>/<stage>/<stage>-questions.md` using `[Answer]:` tags with lettered options `A`–`E` plus `X. Other (please specify)` and offer the **tri-mode flow** (**Guide me**, **I'll edit the file**, or **Chat**).
+- Present a **consolidated summary confirmation** before generating primary artifacts only when **Summary Confirmation: on** (`stage-protocol-summary.md`).
 - Resolve contradictions and follow-up ambiguities *within* the stage rather than carrying them downstream.
-- For freeform requests, confirm the detected scope before scaffolding artifacts so the user can steer early.
+- For freeform requests without `--scope`, confirm the auto-detected mode via a single mode-routing-only question before scaffolding artifacts.
 
 ## Keeping the Stage Diary (`memory.md`)
 

@@ -160,8 +160,16 @@ def _save_offsets(path: Path, offsets: Dict[str, int]) -> None:
         pass
 
 
+def _as_float(val: Any) -> float:
+    try:
+        v = float(val)
+        return v if v > 0 else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def _active_phase_and_stage(root: Path) -> Tuple[str, str]:
-    """Return `(current_phase, current_stage)` from the active non-archived intent."""
+    """Return `(active_phase, current_stage)` from the active non-archived intent."""
     space = "default"
     sp_file = root / "aidlc" / "active-space"
     if sp_file.is_file():
@@ -181,7 +189,8 @@ def _active_phase_and_stage(root: Path) -> Tuple[str, str]:
     fields = parsed["fields"]
     if fields.get("Archived", "").strip().lower() == "true":
         return "", ""
-    return fields.get("Current Phase", "").strip().lower(), fields.get("Current Stage", "").strip()
+    phase = (fields.get("Lifecycle Phase") or fields.get("Current Phase") or "").strip().lower()
+    return phase, fields.get("Current Stage", "").strip()
 
 
 def fold_transcript(root: Path, harness: str, payload: Dict[str, Any]) -> int:
@@ -278,11 +287,13 @@ def summarize_usage(root: Path, record_dir: Optional[Path] = None) -> Dict[str, 
                 row = json.loads(raw_s)
             except Exception:
                 continue
+            if not isinstance(row, dict):
+                continue
             model = str(row.get("model") or "unknown")
             inp = _as_int(row.get("input_tokens"))
             out = _as_int(row.get("output_tokens"))
             cache = _as_int(row.get("cache_read_tokens"))
-            usd = float(row.get("estimated_usd") or 0.0)
+            usd = _as_float(row.get("estimated_usd"))
 
             bucket = by_model.setdefault(
                 model,
@@ -342,11 +353,13 @@ def summarize_usage_by_phase(root: Path, record_dir: Optional[Path] = None) -> D
                 row = json.loads(raw_s)
             except Exception:
                 continue
+            if not isinstance(row, dict):
+                continue
             phase = str(row.get("phase") or "untagged").strip().lower() or "untagged"
             inp = _as_int(row.get("input_tokens"))
             out = _as_int(row.get("output_tokens"))
             cache = _as_int(row.get("cache_read_tokens"))
-            usd = float(row.get("estimated_usd") or 0.0)
+            usd = _as_float(row.get("estimated_usd"))
             b = by_phase.setdefault(
                 phase,
                 {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0, "total_tokens": 0, "estimated_usd": 0.0},
@@ -394,7 +407,8 @@ def summarize_usage_by_phase(root: Path, record_dir: Optional[Path] = None) -> D
     building = by_phase.get("construction", {}).get("total_tokens", 0)
     operation = by_phase.get("operation", {}).get("total_tokens", 0)
     untagged = by_phase.get("untagged", {}).get("total_tokens", 0)
-    grand_total = planning + building + operation + untagged
+    grand_total = sum(b.get("total_tokens", 0) for b in by_phase.values())
+    other = max(0, grand_total - planning - building - operation - untagged)
 
     def _pct(val: int) -> float:
         return round((val / grand_total) * 100.0, 1) if grand_total > 0 else 0.0
@@ -410,6 +424,8 @@ def summarize_usage_by_phase(root: Path, record_dir: Optional[Path] = None) -> D
         "building_pct": _pct(building),
         "operation_tokens": operation,
         "operation_pct": _pct(operation),
+        "other_tokens": other,
+        "other_pct": _pct(other),
         "untagged_tokens": untagged,
         "by_phase": by_phase,
     }
@@ -504,7 +520,7 @@ def _read_hook_mode(root: Path) -> str:
 def _parse_state_brief(state_path: Path) -> Dict[str, Any]:
     text = state_path.read_text(encoding="utf-8", errors="ignore")
     fields: Dict[str, str] = {}
-    for key in ("Scope", "Current Stage", "Current Phase", "Status", "Archived"):
+    for key in ("Scope", "Current Stage", "Lifecycle Phase", "Current Phase", "Status", "Archived"):
         m = re.search(rf"(?mi)^\s*[-*]\s*\*\*{re.escape(key)}\*\*\s*:\s*(.+)$", text)
         if m:
             fields[key] = m.group(1).strip().strip("`")

@@ -1074,6 +1074,30 @@ class TestAidlcLiteHooks(unittest.TestCase):
         self.assertEqual(code, 0, f"Archived intent should bypass plan approval guard, got {out}")
         self.assertEqual(out, {})
 
+    def test_gate_readiness_allows_skipped_optional_questions_file_in_strict_mode(self) -> None:
+        # M3 regression: under v0.6.0 Risk-Gated Propose-First, optional *-questions.md
+        # files may be skipped when <= 4 inline questions or 0 blocking questions ran.
+        shutil.copytree(REPO_ROOT / ".agents" / "workflows" / "stages", self.tmp / ".agents" / "workflows" / "stages")
+        req_dir = self.record / "inception" / "requirements-analysis"
+        req_dir.mkdir(parents=True, exist_ok=True)
+        (req_dir / "requirements.md").write_text("# Requirements\n\n## FR1\nDo the thing.\n", encoding="utf-8")
+        # Intentionally NO requirements-analysis-questions.md!
+        state_file = self.record / "aidlc-state.md"
+        code, out, _ = invoke_hook(
+            "claude",
+            "pre-tool",
+            {
+                "cwd": str(self.tmp),
+                "tool_name": "Write",
+                "tool_input": {
+                    "file_path": str(state_file),
+                    "content": "- [?] requirements-analysis\n",
+                },
+            },
+            env_extra={"AIDLC_HOOK_MODE": "strict"},
+        )
+        self.assertEqual(code, 0, f"Optional skipped *-questions.md should not block strict gate: {out}")
+
 
 if __name__ == "__main__":
     unittest.main()

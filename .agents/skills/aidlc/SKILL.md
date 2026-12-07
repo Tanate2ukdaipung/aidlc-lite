@@ -26,7 +26,7 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 | `--help` | Print the command table, the 11 scopes from `.agents/workflows/scope-matrix.md`, and stop. |
 | `--doctor` | Run the **Workspace Doctor** check (Section 7 below) and stop. |
 | `--status` | Read `<record>/aidlc-state.md` and report active space, active intent, scope, depth, test strategy, completed/pending stages, and next step. Stop. |
-| `--resume` | Load `<record>/aidlc-state.md`. If parked, clear the park note and append `WORKFLOW_UNPARKED` to `audit.md`. Present the resume checkpoint or continue the active stage. |
+| `--resume` | Load `<record>/aidlc-state.md`. If parked, clear the park note and append `WORKFLOW_UNPARKED` to `audit.md`. If `<record>/brief.md` or `<record>/decisions.md` is missing (pre-`0.6.0` intent), create them from `brief-template.md` / `decisions-template.md`. Present the resume checkpoint or continue the active stage. |
 | `--park` | Pause cleanly at the current inter-stage boundary, record `WORKFLOW_PARKED` in `audit.md`, update `aidlc-state.md`, tell the user how to resume (`/aidlc --resume`), and stop. |
 | `--scope <name>` | Select (or change) the scope from the 11 scopes in `.agents/workflows/scope-matrix.md`. When changing an active workflow's scope, re-apply the new scope's frontmatter defaults (`depth`, `review_cap`, `skeleton`, and the six ceremony switches) into **Scope Configuration** in `aidlc-state.md`, preserve only switches explicitly changed by the user (`CEREMONY_CHANGED` in `audit.md`), and log `SCOPE_CHANGED` plus `CEREMONY_CHANGED` for each value that changes. |
 | `--depth <Minimal\|Standard\|Comprehensive>` | Set or override depth in `aidlc-state.md` and log `DEPTH_CHANGED`. |
@@ -126,11 +126,11 @@ Repeat for each in-scope (`EXECUTE`) stage in order from `.agents/workflows/scop
    - Create `<record>/<phase>/<stage-slug>/memory.md` from `.agents/workflows/knowledge/aidlc-shared/memory-template.md` if it does not already exist.
 
 ### 3.2 Run the Stage Body
-Execute **every** `### Step` in `.agents/workflows/stages/<phase>/<stage-slug>.md` adopting the lead agent's voice and expertise:
+Execute **every** `### Step` in `.agents/workflows/stages/<phase>/<stage-slug>.md` adopting the lead agent's voice and expertise (noting that `stage-protocol.md` §3.2 takes precedence over stage-file `*-questions.md` steps when `<= 4` blocking questions exist and `--qa-mode file` is not set):
 - **Risk-Gated Propose-First & Compact Q&A** (per `stage-protocol.md` §3):
   1. Check `<record>/decisions.md`, `project.md`, and `codekb/` first — never re-ask settled decisions.
   2. **Always ask** high-impact / irreversible unknowns (auth/security, persistent schema, public API contract, ambiguous business rules). Infer reversible/local defaults and list them in `## Assumptions` + `<record>/decisions.md` (`assumed`).
-  3. When 1–4 blocking questions exist (and `--qa-mode file` is not set), ask them **inline in one compact turn** via `question-rendering.md` with Option 1 = **`Accept all recommended defaults & proceed`** (no preliminary Tri-Mode meta-question). Write `<stage>-questions.md` only when > 4 questions exist or `--qa-mode file` is requested.
+  3. When 1–4 blocking questions exist (and `--qa-mode file` is not set), ask them **inline in one compact turn** via `question-rendering.md` (no preliminary Tri-Mode meta-question; offer Option 1 = **`Accept all recommended defaults & proceed`** only when no question in the batch is irreversible). Record confirmed answers in `<record>/decisions.md`. Write `<stage>-questions.md` only when > 4 questions exist or `--qa-mode file` is requested.
   4. **Pre-Generation Summary Stop** (only when **Summary Confirmation: on**; when `off`, generate directly from recorded answers): Present a consolidated summary of resolved decisions and confirm before writing deliverables. Append `DECISION_RECORDED` and `QUESTION_ANSWERED` to `audit.md`.
 - **Execution topologies & subagent effort hint**:
   - `inline`: Run directly in the main session adopting the `lead_agent` persona.

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import hashlib
 import json
 import os
 import shutil
@@ -224,6 +225,21 @@ def _strip_managed_md_block(existing: str) -> Tuple[str, bool]:
     return after, True
 
 
+def _sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _read_install_stamp(target_root: Path) -> Dict[str, Any]:
+    stamp_path = target_root / ".agents" / ".aidlc-lite-version"
+    if not stamp_path.is_file():
+        return {}
+    try:
+        data = json.loads(stamp_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def _install_agents_md(src_root: Path, target_root: Path, *, force: bool, dry_run: bool) -> str:
     src = src_root / "AGENTS.md"
     dst = target_root / "AGENTS.md"
@@ -238,10 +254,18 @@ def _install_agents_md(src_root: Path, target_root: Path, *, force: bool, dry_ru
         return "overwrote AGENTS.md (--force)" if existed else "wrote AGENTS.md"
 
     cur = dst.read_text(encoding="utf-8")
-    if cur.lstrip().startswith("# AI-DLC Lite ("):
+    recorded_sha = str(_read_install_stamp(target_root).get("shipped_agents_sha256") or "")
+    cur_sha = _sha256_text(cur)
+    if cur == src_text or (recorded_sha and cur_sha == recorded_sha):
         if not dry_run:
             dst.write_text(src_text, encoding="utf-8")
         return "updated AI-DLC Lite AGENTS.md"
+    if cur.lstrip().startswith("# AI-DLC Lite (") and not recorded_sha:
+        # Legacy pre-0.6.0 install without recorded hash: replace only if standard ending is untouched
+        if cur.rstrip().endswith("offer to resume from the last checkpoint."):
+            if not dry_run:
+                dst.write_text(src_text, encoding="utf-8")
+            return "updated AI-DLC Lite AGENTS.md"
 
     updated = _upsert_managed_md_block(cur, AGENTS_POINTER_BLOCK)
     if updated == cur:
@@ -371,21 +395,18 @@ def install_into_repo(
     print(f"  - {prefix}{_install_agents_md(src_root, target_root, force=force, dry_run=dry_run)}")
     print(f"  - {prefix}{_install_claude_md(src_root, target_root, force=force, dry_run=dry_run)}")
 
-    # 4. Write install stamp
+    # 4. Write install stamp (including shipped AGENTS.md hash for safe upgrade/uninstall)
     if not dry_run:
         stamp_path = target_root / ".agents" / ".aidlc-lite-version"
-        stamp_path.write_text(
-            json.dumps(
-                {
-                    "version": version,
-                    "installed_at": utc_now_iso(),
-                    "source": source_label,
-                },
-                indent=2,
-            )
-            + "\n",
-            encoding="utf-8",
-        )
+        shipped_agents = src_root / "AGENTS.md"
+        stamp_data: Dict[str, Any] = {
+            "version": version,
+            "installed_at": utc_now_iso(),
+            "source": source_label,
+        }
+        if shipped_agents.is_file():
+            stamp_data["shipped_agents_sha256"] = _sha256_text(shipped_agents.read_text(encoding="utf-8"))
+        stamp_path.write_text(json.dumps(stamp_data, indent=2) + "\n", encoding="utf-8")
 
     # 5. Sync managed .gitignore block + optional harness activation / mode via target's enable.py
     enabler = target_root / ".agents" / "hooks" / "enable.py"
@@ -459,14 +480,32 @@ def install_into_repo(
 def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
     target_root = target_root.expanduser().resolve()
     prefix = "[dry-run] " if dry_run else ""
+    verb_remove = "would remove" if dry_run else "removed"
+    verb_clean = "would clean" if dry_run else "cleaned"
+    verb_prune = "would prune" if dry_run else "pruned"
     print(f"{prefix}Uninstalling AI-DLC Lite from: {target_root}")
+
+    # Capture shipped AGENTS.md hash before deleting .agents/.aidlc-lite-version
+    recorded_agents_sha = str(_read_install_stamp(target_root).get("shipped_agents_sha256") or "")
+    source_agents_path = Path(__file__).resolve().parent / "AGENTS.md"
+    source_agents_sha = (
+        _sha256_text(source_agents_path.read_text(encoding="utf-8")) if source_agents_path.is_file() else ""
+    )
 
     enabler = target_root / ".agents" / "hooks" / "enable.py"
     if enabler.is_file():
         if dry_run:
             print("  - [dry-run] would run `enable.py all --uninstall`")
         else:
-            subprocess.run([sys.executable, str(enabler), "all", "--uninstall"], cwd=str(target_root), capture_output=True)
+            res = subprocess.run(
+                [sys.executable, str(enabler), "all", "--uninstall"],
+                cwd=str(target_root),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if res.returncode != 0:
+                print(f"  - warning: enable.py uninstall returned {res.returncode}: {res.stderr.strip()}")
             print("  - removed AI-DLC Lite hook registrations from all harnesses")
 
     # Remove AI-DLC managed paths under .agents/
@@ -492,7 +531,7 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
                 else:
                     p.unlink()
             removed_count += 1
-    print(f"  - {prefix}removed {removed_count} AI-DLC Lite path(s) under .agents/")
+    print(f"  - {prefix}{verb_remove} {removed_count} AI-DLC Lite path(s) under .agents/")
 
     # Strip aidlc-lite key from .agents/hooks.json (delete file only if empty)
     hj = target_root / ".agents" / "hooks.json"
@@ -506,11 +545,12 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
                         hj.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
                     else:
                         hj.unlink()
-                print(f"  - {prefix}cleaned aidlc-lite entry from .agents/hooks.json")
+                print(f"  - {prefix}{verb_clean} aidlc-lite entry from .agents/hooks.json")
         except Exception as exc:
             print(f"  - {prefix}warning: skipped .agents/hooks.json cleanup ({exc})")
 
-    # Clean managed blocks (brownfield) or shipped AI-DLC files (greenfield) for AGENTS.md and CLAUDE.md
+    # Clean managed blocks (brownfield) or UNMODIFIED shipped AI-DLC files (greenfield) for AGENTS.md and CLAUDE.md
+    removed_agents = False
     for md_name in ("AGENTS.md", "CLAUDE.md"):
         md_path = target_root / md_name
         if not md_path.is_file():
@@ -523,13 +563,25 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
                     md_path.write_text(cleaned, encoding="utf-8")
                 else:
                     md_path.unlink()
-            print(f"  - {prefix}removed managed AI-DLC block from {md_name} (user content preserved)")
-        elif (md_name == "AGENTS.md" and cur.lstrip().startswith("# AI-DLC Lite (")) or (
-            md_name == "CLAUDE.md" and cur.strip() == "@AGENTS.md"
-        ):
-            if not dry_run:
-                md_path.unlink()
-            print(f"  - {prefix}removed shipped {md_name}")
+            print(f"  - {prefix}{verb_remove} managed AI-DLC block from {md_name} (user content preserved)")
+        elif md_name == "AGENTS.md":
+            cur_sha = _sha256_text(cur)
+            if (recorded_agents_sha and cur_sha == recorded_agents_sha) or (
+                source_agents_sha and cur_sha == source_agents_sha
+            ):
+                if not dry_run:
+                    md_path.unlink()
+                removed_agents = True
+                print(f"  - {prefix}{verb_remove} unmodified shipped AGENTS.md")
+            elif cur.lstrip().startswith("# AI-DLC Lite ("):
+                print(f"  - {prefix}kept modified AGENTS.md (user edits detected)")
+        elif md_name == "CLAUDE.md":
+            if cur.strip() == "@AGENTS.md":
+                if not dry_run:
+                    md_path.unlink()
+                print(f"  - {prefix}{verb_remove} shipped CLAUDE.md")
+            elif removed_agents and "@AGENTS.md" in cur:
+                print(f"  - {prefix}note: kept custom CLAUDE.md (still references @AGENTS.md)")
 
     # Prune empty installer-created directories (never removes non-empty user directories or aidlc/)
     pruned_dirs: List[str] = []
@@ -558,7 +610,7 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
                     continue
             pruned_dirs.append(rel_dir)
     if pruned_dirs:
-        print(f"  - {prefix}pruned {len(pruned_dirs)} empty directory(ies): {', '.join(pruned_dirs)}")
+        print(f"  - {prefix}{verb_prune} {len(pruned_dirs)} empty directory(ies): {', '.join(pruned_dirs)}")
 
     # Clean managed block from .gitignore
     gi_path = target_root / ".gitignore"
