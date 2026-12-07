@@ -12,8 +12,8 @@
 |---|---|
 | **Current Version** | `0.6.0` |
 | **Upstream Methodology** | AI-DLC `v2.11.5` (pure-Markdown, zero-Bun adaptation) |
-| **Release Tag / Commit** | `v0.6.0` at `773f561` (local on `main`; **not yet pushed** to `origin`; QA M1–M4 & m1–m6 fixes applied) |
-| **Last Pushed Release** | `v0.5.1` at `b5236c8` (`https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.5.1`) |
+| **Release Tag / Commit** | `v0.6.0` at `773f561` (**published** on GitHub Releases & `origin/main`) |
+| **Last Pushed Release** | `v0.6.0` at `773f561` (`https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.6.0`) |
 | **Git Object Format** | `sha256` (GitHub remote: `Tanate2ukdaipung/aidlc-lite`) |
 | **Unit Test Baseline** | `59/59` passing (`python3 -m unittest discover -s .agents/hooks/tests -v`) |
 | **Release Bundle Baseline** | `239` tracked payload files (`python3 scripts/build_release.py --verify`) |
@@ -23,7 +23,7 @@
 
 ## 2. Release History Summary
 
-- **`v0.6.0`** (`773f561`, local) — **Quality-Locked Ship-First & Low-Token (Plan 4) + Clean Uninstall (F-2) & QA Fixes**:
+- **`v0.6.0`** (`773f561`, pushed) — **Quality-Locked Ship-First & Low-Token (Plan 4) + Clean Uninstall (F-2) & QA Fixes**:
   - Smart Mode Auto-Routing in `.agents/skills/aidlc/SKILL.md`: routes clear small-to-medium features to `express` (instead of defaulting everyday work to 33-stage `feature`) and asks one mode-routing-only confirmation question (skipped when `--scope` or `/aidlc-<scope>` is given explicitly).
   - Risk-Gated Propose-First & Inline Compact Q&A in `.agents/workflows/protocols/stage-protocol.md` & `SKILL.md`: always asks high-impact/irreversible unknowns, infers reversible/local defaults into `## Assumptions` + `decisions.md` (`assumed`), drops the Tri-Mode meta-question when `<= 4` Qs (`--qa-mode file` still available), adds Zero-Boilerplate Conciseness (no arbitrary line caps) and fast-model subagent hints for mechanical steps — with **0 new ceremony switches** and **0 edits to the 33 stage files**.
   - Rolling context capsule (`brief-template.md`, `<= 35` lines) & Answer-Once Decision Ledger (`decisions-template.md`, `DECISION_PROMOTED`), targeted `consumes:` drill-down, and reviewer `[ASSUMED]` auditing (`stage-protocol-reviewer.md`).
@@ -81,11 +81,12 @@ Verified against both a fresh greenfield `/tmp` repo and a `/tmp` copy of `test-
 
 ## 5. Pending Actions & Next-Version Candidates
 
-### Immediate (before publishing `v0.6.0`)
-- [x] Independent QA pass 1 completed (`M1–M4`, `m1–m6`, and UX consistency fixes resolved in `773f561`, `59/59` tests passing).
-- [ ] Optional short QA re-check, then push `main` and `v0.6.0` to `origin` (`git push origin main v0.6.0`) to trigger the GitHub Release workflow.
+### Published (`v0.6.0`)
+- [x] Independent QA Round 1 (`M1–M4`, `m1–m6`, UX notes fixed in `773f561`) & Round 2 re-check (`PASS WITH NOTES`, `59/59` tests, byte-identical `239`-file bundle).
+- [x] Pushed `main` and `v0.6.0` to `origin` and verified GitHub Release (`aidlc-lite-v0.6.0.tar.gz`, `aidlc-lite-v0.6.0.zip`, `manifest.json`, `SHA256SUMS.txt`).
 
 ### Future Candidates (`v0.6.1` / `v0.7.0`)
+- Round 2 QA minor polish (`n1–n5`): per-match TODO negation in `stage_checks.py`, `Other` bullet in `usage --by-phase` text output, `--dry-run` wording for `.gitignore` cleanup in `install.py`, and preserving user-added files inside `.agents/hooks/` / `.agents/workflows/` during uninstall.
 - Optional `aidlc_cli.py poc promote <slug> --to mvp|feature` helper to automate copying a PoC's `intent.md` + `construction/poc-verdict.md` context into a follow-up `mvp`/`feature` intent.
 - Additional scope shortcut skills if requested (`/aidlc-refactor`, `/aidlc-infra`, `/aidlc-workshop`).
 - Periodic upstream tracking against `awslabs/aidlc-workflows` releases beyond `v2.11.5`.
