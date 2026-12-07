@@ -2,7 +2,7 @@
 
 **AI-DLC Lite** is an independent, zero-dependency, pure-Markdown community adaptation of the methodology from [`awslabs/aidlc-workflows` v2.11.5](https://github.com/awslabs/aidlc-workflows) (MIT-0).
 
-It carries the **AI-DLC v2.11.5 workflow methodology** — all 11 scopes, 4 lifecycle phases (+ initialization), 33 stages, 14 specialist & reviewer personas, layered `org → team → project → phase` policy memory, 61 reference knowledge guides, and 6 quality checklists — while stripping out every runtime dependency and strict hook mechanism. Engine-only upstream features are intentionally not ported: the compiled stage graph and receipts, native `aidlc` binary and installer, plugin system, swarm/wave dispatch, and reviewer-scope enforcement. Methodology ported from upstream since v2.7.0 is listed in [CHANGELOG.md](CHANGELOG.md).
+It carries the **AI-DLC v2.11.5 workflow methodology** — all 11 scopes, 4 lifecycle phases (+ initialization), 33 stages, 14 specialist & reviewer personas, layered `org → team → project → phase` policy memory, 63 reference knowledge guides, and 6 quality checklists — while stripping out every runtime dependency and strict hook mechanism. Engine-only upstream features are intentionally not ported: the compiled stage graph and receipts, native `aidlc` binary and installer, plugin system, swarm/wave dispatch, and reviewer-scope enforcement. Methodology ported from upstream since v2.7.0 is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## What Was Removed vs. Full AI-DLC v2.11.5
 
@@ -65,7 +65,7 @@ aidlc-lite/
 │       ├── protocols/               # 14 stage protocol modules
 │       ├── stages/                  # 33 stage workflows (initialization, ideation, inception, construction, operation)
 │       ├── agents/                  # 14 domain-expert & reviewer personas
-│       ├── knowledge/               # 59 methodology & agent reference guides
+│       ├── knowledge/               # 63 methodology, template & agent reference guides
 │       └── sensors/                 # 6 advisory pre-gate quality checklists
 └── aidlc/
     ├── active-space                 # "default"
@@ -118,16 +118,20 @@ python3 install.py /path/to/your-repo --uninstall
 python3 scripts/build_release.py --verify
 ```
 
-## Quick Start
+## Quick Start (`v0.6.0`)
 
 1. Install into your project using `install.py` / `install.sh` above (or open this workspace directly).
 2. In your AI coding agent, run:
-   - `/aidlc --doctor` — Verify the installation.
-   - `/aidlc Build a REST API for inventory management` — Start a workflow with auto-detected scope.
-   - `/aidlc --scope express Add healthcheck endpoint` — Start a fast 10-stage workflow.
-   - `/aidlc --scope bugfix Fix token refresh race condition` — Start a focused bugfix workflow.
-   - `/aidlc --status` / `/aidlc --resume` — Check progress or resume across sessions.
+   - `/aidlc --doctor` — Verify the installation and hook paths.
+   - `/aidlc Build a REST API for inventory management` — **Smart Mode Auto-Routing**: detects the best-fit scope (routing clear small/medium features to `express` instead of 33-stage `feature`) and asks a single mode-routing-only confirmation question.
+   - **Skip routing with scope shortcuts**: `/aidlc-poc <idea>` (8-stage spike with Promote/Archive exit gate), `/aidlc-express <feature>`, `/aidlc-bugfix <bug>`, `/aidlc-mvp <product>`, `/aidlc-feature <feature>`, or `/aidlc-security-patch <issue>`.
+   - `/aidlc --qa-mode file` — Force classic `*-questions.md` file Q&A even when a stage has `<= 4` blocking questions (by default, `v0.6.0` uses **Risk-Gated Propose-First**: high-impact/irreversible decisions are always asked inline, reversible defaults are tracked as `[ASSUMED]` in `<record>/decisions.md`, and `<record>/brief.md` keeps downstream context compact).
+   - `/aidlc --status` / `/aidlc --resume` — Check progress or resume across sessions (automatically backfilling `brief.md`/`decisions.md` on pre-`0.6.0` intents).
    - `/aidlc-<stage>` — Run any individual stage in isolation (e.g., `/aidlc-requirements-analysis`, `/aidlc-domain-design`).
+3. Optional 0-token CLI helpers:
+   - `python3 .agents/hooks/aidlc_cli.py context-pack` — Bundle non-empty memory rules + `brief.md` + `decisions.md` (skips empty template stubs).
+   - `python3 .agents/hooks/aidlc_cli.py check <stage>` — Run deterministic 0-token pre-gate checks (`produces:`, placeholders, links, `traceability.json`, `[ASSUMED]` decisions).
+   - `python3 .agents/hooks/aidlc_cli.py usage --by-phase` — Compare Planning (`ideation + inception`) vs. Building (`construction`) token usage.
 
 ## Optional Universal Hooks & Team-Scale CLI (`v0.6.0` — Python 3 Stdlib, Zero Bun)
 
@@ -139,8 +143,8 @@ AI-DLC Lite works 100% as pure Markdown (`v0.1.0`), and ships **10 lightweight, 
 | `audit-write` | `PostToolUse` | Auto-appends `ARTIFACT_UPDATED` to per-clone shard `audit/<host>-<clone>.md` (or legacy `audit.md`) | Same |
 | `advisory-sensors` | `PostToolUse` | Warns on missing H1/H2, leftover `TBD`/`TODO`, unbalanced fences, missing traceability IDs, and broken `traceability.json` target paths | Same |
 | `code-checks` | `PostToolUse` | Runs fast single-file `py_compile` + configured local `ruff`/`biome`/`eslint`/`go vet` (hard 8s cap, advisory only) | Same (never blocks editing) |
-| `gate-readiness` | `PreToolUse` / `PostToolUse` | Reads the stage's frontmatter `produces:` list (strategy-aware for `build-and-test`, 9 CodeKB files for `reverse-engineering`) and warns if any required deliverable is missing when marking `[?]` | **Blocks** marking `[?]` until deliverables exist |
-| `plan-approval-guard` | `PreToolUse` | Warns if editing app source during `code-generation` before `[Answer]: Approve Plan` | **Blocks** edit |
+| `gate-readiness` | `PreToolUse` / `PostToolUse` | Reads the stage's frontmatter `produces:` list (strategy-aware for `build-and-test`, 9 CodeKB files for `reverse-engineering`, optional `*-questions.md` skipped under inline Q&A) and warns if any required deliverable is missing when marking `[?]` | **Blocks** marking `[?]` until deliverables exist |
+| `plan-approval-guard` | `PreToolUse` | Warns if editing app source during `code-generation` before `[Answer]: Approve Plan` (stands aside when `Plan Approval: off` as in `poc`/`express`, or when `Archived: true`) | **Blocks** edit |
 | `unit-scope` | `PreToolUse` | When a worktree carries `aidlc/.aidlc-unit-scope.json`, warns if editing another unit's `construction/<other>/` subtree | **Blocks** cross-unit edit |
 | `safety-guard` | `PreToolUse` | Warns on destructive `rm -rf aidlc`, `git push --force`, `git reset --hard` | **Blocks** command |
 | `checkpoint` | `PreCompact` / `SubagentStop` / `SessionEnd` | Logs checkpoints & writes `.aidlc-recovery.md` on compaction | Same |
@@ -205,16 +209,16 @@ python3 -m unittest discover -s .agents/hooks/tests -v
 
 | Scope | Depth | Stages | Best For |
 |---|---|---|---|
-| `poc` | Minimal | 8 | Rapid time-boxed prototype / spike |
-| `bugfix` | Minimal | 9 | Root-cause diagnosis, fix, and regression test |
-| `express` | Minimal | 10 | Small, clear features with lightweight design & tests |
+| `poc` | Minimal | 8 | Rapid time-boxed prototype / spike (`/aidlc-poc`, Promote/Archive exit gate) |
+| `bugfix` | Minimal | 9 | Root-cause diagnosis, fix, and regression test (`/aidlc-bugfix`) |
+| `express` | Minimal | 10 | Small-to-medium clear single-repo features — **auto-routed default** for everyday clear tasks (`/aidlc-express`) |
 | `refactor` | Standard | 10 | Behavior-preserving code restructuring |
-| `security-patch` | Standard | 10 | Targeted vulnerability remediation |
+| `security-patch` | Standard | 10 | Targeted vulnerability remediation (`/aidlc-security-patch`) |
 | `infra` | Standard | 15 | Infrastructure & IaC changes |
-| `mvp` | Standard | 23 | Lean end-to-end product launch |
+| `mvp` | Standard | 23 | Lean end-to-end product launch (`/aidlc-mvp`) |
 | `classic` | Standard | 18 | Inception → Construction through Build and Test (skips Ideation, CI Pipeline, Operation) |
 | `workshop` | Standard | 26 | Guided workshop / hands-on build |
-| `feature` | Standard | 33 | Full-lifecycle feature delivery (default fallback) |
+| `feature` | Standard | 33 | Broad, cross-cutting full-lifecycle feature delivery (`/aidlc-feature`) |
 | `enterprise` | Comprehensive | 33 | Full governance, threat modeling, ADRs, and compliance |
 
 ## License, Attribution & Disclaimer
