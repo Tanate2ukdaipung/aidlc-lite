@@ -10,19 +10,26 @@
 
 | Field | Value |
 |---|---|
-| **Current Version** | `0.6.0` |
+| **Current Version** | `0.6.1` |
 | **Upstream Methodology** | AI-DLC `v2.11.5` (pure-Markdown, zero-Bun adaptation) |
-| **Release Tag / Commit** | `v0.6.0` at `773f561` (**published** on GitHub Releases & `origin/main`) |
+| **Release Tag / Commit** | `v0.6.1` at `48a8b7b` (local on `main`; **not yet pushed** to `origin` pending review/publish approval) |
 | **Last Pushed Release** | `v0.6.0` at `773f561` (`https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.6.0`) |
 | **Git Object Format** | `sha256` (GitHub remote: `Tanate2ukdaipung/aidlc-lite`) |
-| **Unit Test Baseline** | `59/59` passing (`python3 -m unittest discover -s .agents/hooks/tests -v`) |
+| **Unit Test Baseline** | `61/61` passing (`python3 -m unittest discover -s .agents/hooks/tests -v`) |
 | **Release Bundle Baseline** | `239` tracked payload files (`python3 scripts/build_release.py --verify`) |
-| **Agent Skills / Protocols** | `43` Agent Skills (`aidlc` + 6 scope shortcuts + 36 stage/utility skills), `14` stage protocol modules, `11` scopes |
+| **Agent Skills / Protocols** | `43` Agent Skills (`aidlc` + 6 scope shortcuts + 36 stage/utility skills), `14` stage protocol modules, `11` scopes (`5` Core Modes + `6` Specialized Scopes) |
 
 ---
 
 ## 2. Release History Summary
 
+- **`v0.6.1`** (`48a8b7b`, local) — **3-Layer Mockup Parity Testing, 5 Core Modes, Single-Gate `mvp`, Always-On CLI & QA Polish**:
+  - 3-layer Mockup-to-Code & Visual Testing Parity: Mockup Element Checklist in `code-generation-plan.md`, mandatory `## Mockup Parity` verification table in `build-and-test-summary.md`, and 0-token enforcement in `.agents/hooks/lib/stage_checks.py` (`rc=1` when `## Mockup Parity` is missing/empty or contains `FAIL`/`DRIFT`/`MISMATCH`).
+  - Added `## UI & Design System` section in `aidlc/spaces/default/memory/project.md`, UI `--add refined-mockups` note on `express`, and multi-release handoff rules in `.agents/skills/aidlc/SKILL.md`.
+  - Promoted `aidlc_cli.py context-pack` and `aidlc_cli.py check <stage>` into always-on `.agents/rules/aidlc-core.md` so they survive `/compact` and multi-release sessions.
+  - Defaulted `mvp` to `summary_confirmation: off` (eliminating double approvals per stage), added PoC-first routing hint for unproven integrations, and added continuous execution rules across Initialization and approved gates.
+  - Progressive Scope Disclosure (**5 Core Modes + 6 Specialized Scopes**) across `README.md`, `AGENTS.md`, and `SKILL.md` (preserving all 11 upstream scopes).
+  - Resolved `v0.6.0` Round 2 QA notes `n1–n5` (per-match TODO/TBD negation, `Other` bullet in `usage --by-phase` text output, `--dry-run` `.gitignore` wording, `managed_files`-based surgical `--uninstall` preserving user files inside `.agents/hooks/` and `.agents/workflows/`, and modified `AGENTS.md` upgrade notice).
 - **`v0.6.0`** (`773f561`, pushed) — **Quality-Locked Ship-First & Low-Token (Plan 4) + Clean Uninstall (F-2) & QA Fixes**:
   - Smart Mode Auto-Routing in `.agents/skills/aidlc/SKILL.md`: routes clear small-to-medium features to `express` (instead of defaulting everyday work to 33-stage `feature`) and asks one mode-routing-only confirmation question (skipped when `--scope` or `/aidlc-<scope>` is given explicitly).
   - Risk-Gated Propose-First & Inline Compact Q&A in `.agents/workflows/protocols/stage-protocol.md` & `SKILL.md`: always asks high-impact/irreversible unknowns, infers reversible/local defaults into `## Assumptions` + `decisions.md` (`assumed`), drops the Tri-Mode meta-question when `<= 4` Qs (`--qa-mode file` still available), adds Zero-Boilerplate Conciseness (no arbitrary line caps) and fast-model subagent hints for mechanical steps — with **0 new ceremony switches** and **0 edits to the 33 stage files**.
@@ -49,7 +56,7 @@
 Run from the repository root (`/Users/tanet/aidlc-lite`):
 
 ```bash
-# 1. Full unit test suite (expect 59/59 OK)
+# 1. Full unit test suite (expect 61/61 OK)
 python3 -m unittest discover -s .agents/hooks/tests -v
 
 # 2. Version parity & handoff integrity check
@@ -81,12 +88,10 @@ Verified against both a fresh greenfield `/tmp` repo and a `/tmp` copy of `test-
 
 ## 5. Pending Actions & Next-Version Candidates
 
-### Published (`v0.6.0`)
-- [x] Independent QA Round 1 (`M1–M4`, `m1–m6`, UX notes fixed in `773f561`) & Round 2 re-check (`PASS WITH NOTES`, `59/59` tests, byte-identical `239`-file bundle).
-- [x] Pushed `main` and `v0.6.0` to `origin` and verified GitHub Release (`aidlc-lite-v0.6.0.tar.gz`, `aidlc-lite-v0.6.0.zip`, `manifest.json`, `SHA256SUMS.txt`).
+### Immediate (before publishing `v0.6.1`)
+- [ ] Optional independent QA check (`python3 scripts/release_handoff.py --test-prompt`), then push `main` and `v0.6.1` to `origin` (`git push origin main v0.6.1`) to trigger the GitHub Release workflow.
 
-### Future Candidates (`v0.6.1` / `v0.7.0`)
-- Round 2 QA minor polish (`n1–n5`): per-match TODO negation in `stage_checks.py`, `Other` bullet in `usage --by-phase` text output, `--dry-run` wording for `.gitignore` cleanup in `install.py`, and preserving user-added files inside `.agents/hooks/` / `.agents/workflows/` during uninstall.
+### Future Candidates (`v0.6.2` / `v0.7.0`)
 - Optional `aidlc_cli.py poc promote <slug> --to mvp|feature` helper to automate copying a PoC's `intent.md` + `construction/poc-verdict.md` context into a follow-up `mvp`/`feature` intent.
 - Additional scope shortcut skills if requested (`/aidlc-refactor`, `/aidlc-infra`, `/aidlc-workshop`).
 - Periodic upstream tracking against `awslabs/aidlc-workflows` releases beyond `v2.11.5`.
