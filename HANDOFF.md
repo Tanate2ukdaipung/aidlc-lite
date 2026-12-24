@@ -12,7 +12,7 @@
 |---|---|
 | **Current Version** | `0.6.1` |
 | **Upstream Methodology** | AI-DLC `v2.11.5` (pure-Markdown, zero-Bun adaptation) |
-| **Release Tag / Commit** | `v0.6.1` at `48a8b7b` (local on `main`; **not yet pushed** to `origin` pending review/publish approval) |
+| **Release Tag / Commit** | `v0.6.1` at `91a862d` (local on `main`; **not yet pushed** to `origin` pending review/publish approval) |
 | **Last Pushed Release** | `v0.6.0` at `773f561` (`https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.6.0`) |
 | **Git Object Format** | `sha256` (GitHub remote: `Tanate2ukdaipung/aidlc-lite`) |
 | **Unit Test Baseline** | `61/61` passing (`python3 -m unittest discover -s .agents/hooks/tests -v`) |
@@ -23,8 +23,8 @@
 
 ## 2. Release History Summary
 
-- **`v0.6.1`** (`48a8b7b`, local) — **3-Layer Mockup Parity Testing, 5 Core Modes, Single-Gate `mvp`, Always-On CLI & QA Polish**:
-  - 3-layer Mockup-to-Code & Visual Testing Parity: Mockup Element Checklist in `code-generation-plan.md`, mandatory `## Mockup Parity` verification table in `build-and-test-summary.md`, and 0-token enforcement in `.agents/hooks/lib/stage_checks.py` (`rc=1` when `## Mockup Parity` is missing/empty or contains `FAIL`/`DRIFT`/`MISMATCH`).
+- **`v0.6.1`** (`91a862d`, local) — **3-Layer Mockup Parity Testing, 5 Core Modes, Single-Gate `mvp`, Always-On CLI & QA Polish**:
+  - 3-layer Mockup-to-Code & Visual Testing Parity: Mockup Element Checklist in `code-generation-plan.md`, mandatory `## Mockup Parity` verification table in `build-and-test-summary.md`, and 0-token enforcement in `.agents/hooks/lib/stage_checks.py` (detects `.md`/`.html`/`.png`/`.svg` mockups, masks fenced code blocks, inspects all `## Mockup Parity` sections and table `Status` columns, and fails with `rc=1` when missing, empty, or any row's status is not `PASS` or `DEVIATION`).
   - Added `## UI & Design System` section in `aidlc/spaces/default/memory/project.md`, UI `--add refined-mockups` note on `express`, and multi-release handoff rules in `.agents/skills/aidlc/SKILL.md`.
   - Promoted `aidlc_cli.py context-pack` and `aidlc_cli.py check <stage>` into always-on `.agents/rules/aidlc-core.md` so they survive `/compact` and multi-release sessions.
   - Defaulted `mvp` to `summary_confirmation: off` (eliminating double approvals per stage), added PoC-first routing hint for unproven integrations, and added continuous execution rules across Initialization and approved gates.
