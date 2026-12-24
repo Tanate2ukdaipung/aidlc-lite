@@ -394,8 +394,19 @@ class TestV060QualityLockedModules(unittest.TestCase):
         self.assertEqual(run_cli(self.tmp, "check", "build-and-test", "--json").returncode, 1)
 
         summary_p.write_text(
+            "# Summary\n\n<!--\n## Mockup Parity\n| Element | Status |\n| --- | --- |\n| Header | PASS |\n-->\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(run_cli(self.tmp, "check", "build-and-test", "--json").returncode, 1)
+
+        # F2: separator row inserted between data rows must NOT turn a FAIL row into a header
+        summary_p.write_text(
             "# Summary\n\n## Mockup Parity\n"
-            "<!--\n| Element | Status |\n| --- | --- |\n| Header | PASS |\n-->\n",
+            "| Element | Status |\n| --- | --- |\n"
+            "| Header | PASS |\n"
+            "| Modal | FAIL |\n"
+            "| --- | --- |\n"
+            "| Footer | PASS |\n",
             encoding="utf-8",
         )
         self.assertEqual(run_cli(self.tmp, "check", "build-and-test", "--json").returncode, 1)

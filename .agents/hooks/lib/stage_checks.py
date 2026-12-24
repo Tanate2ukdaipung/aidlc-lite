@@ -464,6 +464,8 @@ def _check_mockup_parity(
         rel = _rel_label(summary, record_dir)
         raw_text = summary.read_text(encoding="utf-8", errors="ignore")
         masked_text = "\n".join(_mask_fenced_code_lines(raw_text))
+        # Strip HTML comments before locating sections so commented-out headings/tables cannot satisfy parity
+        masked_text = re.sub(r"<!--.*?-->", "", masked_text, flags=re.DOTALL)
         sections = list(re.finditer(r"(?mi)^##\s+Mockup Parity\b(.*?)(?=^##\s+|\Z)", masked_text, re.DOTALL))
         if not sections:
             errors.append(
@@ -473,8 +475,7 @@ def _check_mockup_parity(
 
         data_rows = 0
         for sec in sections:
-            # Strip HTML comments so commented-out tables cannot satisfy or mask parity
-            body = re.sub(r"<!--.*?-->", "", sec.group(1), flags=re.DOTALL)
+            body = sec.group(1)
             # Split into contiguous pipe-table blocks so each table's header/status column is parsed accurately
             table_blocks: List[List[str]] = []
             cur_block: List[str] = []
@@ -498,8 +499,8 @@ def _check_mockup_parity(
                     cells = _split_md_table_row(row_line)
                     if len(cells) < 2:
                         continue
-                    # Treat a row as a table header only when immediately followed by a separator row
-                    if row_idx + 1 < len(block) and _is_md_separator_row(block[row_idx + 1]):
+                    # Treat only the first row of a table block as its header when immediately followed by a separator
+                    if row_idx == 0 and row_idx + 1 < len(block) and _is_md_separator_row(block[row_idx + 1]):
                         status_col = -1
                         for idx, hcell in enumerate(cells):
                             if hcell.strip().lower() == "status":
