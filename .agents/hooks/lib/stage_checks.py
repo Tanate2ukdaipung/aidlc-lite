@@ -141,7 +141,7 @@ def _check_markdown_file(
             else:
                 warnings.append(msg)
         unnegated = re.sub(
-            r"\b(?:no|zero|without)\s+(?:tbd|todo)s?(?:\s*(?:/|\bor\b|\bnor\b|,)\s*(?:tbd|todo)s?)*\b",
+            r"\b(?:no|zero|without)\s+(?:tbd|todo)s?(?:\s*(?:/|\bor\b|\bnor\b)\s*(?:tbd|todo)s?)*\b",
             "",
             no_code,
             flags=re.IGNORECASE,
@@ -473,7 +473,8 @@ def _check_mockup_parity(
 
         data_rows = 0
         for sec in sections:
-            body = sec.group(1)
+            # Strip HTML comments so commented-out tables cannot satisfy or mask parity
+            body = re.sub(r"<!--.*?-->", "", sec.group(1), flags=re.DOTALL)
             # Split into contiguous pipe-table blocks so each table's header/status column is parsed accurately
             table_blocks: List[List[str]] = []
             cur_block: List[str] = []
@@ -488,21 +489,28 @@ def _check_mockup_parity(
             if cur_block:
                 table_blocks.append(cur_block)
 
+            last_status_col = -1
             for block in table_blocks:
-                header_cells: Optional[List[str]] = None
-                status_col = -1
-                for row_line in block:
+                status_col = last_status_col
+                for row_idx, row_line in enumerate(block):
                     if _is_md_separator_row(row_line):
                         continue
                     cells = _split_md_table_row(row_line)
                     if len(cells) < 2:
                         continue
-                    if header_cells is None:
-                        header_cells = cells
-                        for idx, hcell in enumerate(header_cells):
-                            if "status" in hcell.lower():
+                    # Treat a row as a table header only when immediately followed by a separator row
+                    if row_idx + 1 < len(block) and _is_md_separator_row(block[row_idx + 1]):
+                        status_col = -1
+                        for idx, hcell in enumerate(cells):
+                            if hcell.strip().lower() == "status":
                                 status_col = idx
                                 break
+                        if status_col < 0:
+                            for idx, hcell in enumerate(cells):
+                                if "status" in hcell.lower():
+                                    status_col = idx
+                                    break
+                        last_status_col = status_col
                         continue
                     data_rows += 1
                     raw_status = (
@@ -511,10 +519,16 @@ def _check_mockup_parity(
                         else (cells[-1] if status_col < 0 else "")
                     )
                     token, cleaned = _normalize_parity_status(raw_status)
+                    cleaned_unnegated = re.sub(
+                        r"\b(?:no|zero|without)\s+(?:fail|failed|drift|drifted|mismatch)(?:es|s)?\b",
+                        "",
+                        cleaned,
+                        flags=re.IGNORECASE,
+                    )
                     has_bad_kw = bool(
                         re.search(
                             r"\b(?:FAIL|FAILED|DRIFT|DRIFTED|MISMATCH|NOT\s+VERIFIED|UNVERIFIED)\b",
-                            cleaned,
+                            cleaned_unnegated,
                             re.IGNORECASE,
                         )
                     )

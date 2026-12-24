@@ -225,6 +225,35 @@ class TestReleaseBundleAndInstaller(unittest.TestCase):
         self.assertTrue(legacy_custom.is_file(), "m4: legacy uninstall deleted user-added file under .agents/hooks/")
         self.assertFalse((legacy_target / ".agents" / "hooks" / "aidlc_hook.py").exists())
 
+        # R1 regression: running install.py --uninstall from INSIDE the target repo (no stamp)
+        # must NEVER delete unrelated user skills/rules under .agents/
+        self_target = self.tmp / "in-place-uninstall"
+        self_target.mkdir()
+        r_sp = subprocess.run(
+            [sys.executable, str(INSTALL_SCRIPT), "--from-archive", str(zip_path), str(self_target)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_sp.returncode, 0, r_sp.stdout + "\n" + r_sp.stderr)
+        shutil.copy2(INSTALL_SCRIPT, self_target / "install.py")
+        (self_target / ".agents" / ".aidlc-lite-version").unlink()
+        unrelated_skill = self_target / ".agents" / "skills" / "team-deploy" / "SKILL.md"
+        unrelated_skill.parent.mkdir(parents=True, exist_ok=True)
+        unrelated_skill.write_text("# Team Deploy Skill\nKeep me.\n", encoding="utf-8")
+        unrelated_rule = self_target / ".agents" / "rules" / "team-rule.md"
+        unrelated_rule.write_text("# Team Rule\nKeep me.\n", encoding="utf-8")
+        r_self_un = subprocess.run(
+            [sys.executable, str(self_target / "install.py"), str(self_target), "--uninstall"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_self_un.returncode, 0, r_self_un.stdout + "\n" + r_self_un.stderr)
+        self.assertTrue(unrelated_skill.is_file(), "R1: in-place --uninstall deleted unrelated user skill!")
+        self.assertTrue(unrelated_rule.is_file(), "R1: in-place --uninstall deleted unrelated user rule!")
+        self.assertFalse((self_target / ".agents" / "hooks" / "aidlc_hook.py").exists())
+
     def test_install_brownfield_preserves_user_files_and_is_idempotent(self) -> None:
         target = self.tmp / "brownfield"
         (target / ".agents").mkdir(parents=True)

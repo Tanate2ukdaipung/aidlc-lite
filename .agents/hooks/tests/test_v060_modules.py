@@ -211,16 +211,18 @@ class TestV060QualityLockedModules(unittest.TestCase):
             "````",                                 # line 13
             "Real TBD on line 14.",                 # line 14 (MUST flag with :14!)
             "No TBD left; TODO: wire auth.",        # line 15 (n1: per-match negation still catches TODO!)
-            "```",                                  # line 16 (unclosed fence)
-            "TODO inside unclosed",                 # line 17 (must NOT flag)
+            "No TBD, TODO: wire auth.",             # line 16 (R5: comma does not negate following TODO!)
+            "```",                                  # line 17 (unclosed fence)
+            "TODO inside unclosed",                 # line 18 (must NOT flag)
         ])
         (req_dir / "requirements.md").write_text(content + "\n", encoding="utf-8")
         res = run_cli(self.tmp, "check", "requirements-analysis", "--json")
         self.assertEqual(res.returncode, 1)
         errs = json.loads(res.stdout)["errors"]
-        self.assertEqual(len(errs), 2, f"Expected 2 errors (lines 14 and 15), got: {errs}")
+        self.assertEqual(len(errs), 3, f"Expected 3 errors (lines 14, 15, 16), got: {errs}")
         self.assertIn(":14 ", errs[0])
         self.assertIn(":15 ", errs[1])
+        self.assertIn(":16 ", errs[2])
 
         # m3: both flat and per-unit construction files are checked
         flat_cg = self.record / "construction" / "code-generation"
@@ -380,6 +382,32 @@ class TestV060QualityLockedModules(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertEqual(run_cli(self.tmp, "check", "build-and-test", "--json").returncode, 1)
+
+        # R3 + R4: FAIL after blank line is still caught; commented-out table fails;
+        # exact "Status" beats "Status Notes"; "PASS — no drift" passes
+        summary_p.write_text(
+            "# Summary\n\n## Mockup Parity\n"
+            "| Element | Status |\n| --- | --- |\n| Header | PASS |\n\n"
+            "| Modal | FAIL |\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(run_cli(self.tmp, "check", "build-and-test", "--json").returncode, 1)
+
+        summary_p.write_text(
+            "# Summary\n\n## Mockup Parity\n"
+            "<!--\n| Element | Status |\n| --- | --- |\n| Header | PASS |\n-->\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(run_cli(self.tmp, "check", "build-and-test", "--json").returncode, 1)
+
+        summary_p.write_text(
+            "# Summary\n\n## Mockup Parity\n"
+            "| Element | Status Notes | Status |\n| --- | --- | --- |\n"
+            "| Header | Checked visually | PASS — no drift |\n",
+            encoding="utf-8",
+        )
+        r_r34_ok = run_cli(self.tmp, "check", "build-and-test", "--json")
+        self.assertEqual(r_r34_ok.returncode, 0, r_r34_ok.stdout)
 
         # 6. m2 + m3: nested .html mockup detected; backend-only interaction-diagrams.md in rough-mockups skipped
         shutil.rmtree(mk_dir)

@@ -523,7 +523,7 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
     )
     if not recorded_managed:
         source_agents_dir = source_root / ".agents"
-        if source_agents_dir.is_dir():
+        if source_agents_dir.is_dir() and source_agents_dir.resolve() != (target_root / ".agents").resolve():
             recorded_managed = [
                 f".agents/{p.relative_to(source_agents_dir).as_posix()}"
                 for p in sorted(source_agents_dir.rglob("*"))
