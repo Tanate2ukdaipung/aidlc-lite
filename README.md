@@ -110,6 +110,36 @@ python3 install.py /path/to/your-repo --dry-run
 python3 install.py /path/to/your-repo --uninstall
 ```
 
+### Upgrading to `v0.6.1` (From an Earlier Version)
+
+Re-running the installer on an existing repository upgrades AI-DLC Lite **in place** without overwriting your project work, memory, or hook mode:
+
+```bash
+# Optional: preview what will change without modifying any files
+AIDLC_REF="v0.6.1" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.6.1/install.sh \
+  | bash -s -- . --dry-run
+
+# Upgrade in place and verify hook paths & workspace health
+# (omit --mode to keep your existing advisory/strict setting; existing harnesses auto-refresh)
+AIDLC_REF="v0.6.1" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.6.1/install.sh \
+  | bash -s -- . --verify
+```
+
+Or paste this into your AI coding agent inside the target repository:
+
+```markdown
+Upgrade AI-DLC Lite in this repo to v0.6.1 from https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.6.1:
+1. Download `aidlc-lite-v0.6.1.tar.gz` and `SHA256SUMS.txt` into `/tmp/aidlc-lite-upgrade`.
+2. Verify the SHA-256 checksum (`shasum -a 256 -c` / `sha256sum -c`).
+3. Extract and run `python3 /tmp/aidlc-lite-upgrade/aidlc-lite-v0.6.1/install.py . --from-archive /tmp/aidlc-lite-upgrade/aidlc-lite-v0.6.1.tar.gz --verify` (omit `--mode` so my existing hook mode is preserved).
+4. Delete `/tmp/aidlc-lite-upgrade`, run `/aidlc --doctor` and `/aidlc --version`, and show `git status --short` (do not commit yet).
+```
+
+**What's upgraded vs. preserved:**
+- **Updated**: `.agents/{rules,skills,workflows,hooks}` (including `v0.6.1` Mockup Parity checks, always-on CLI rules, and surgical uninstall tracking), already-registered harness hook configs (refreshed automatically), and managed blocks in `AGENTS.md` / `.gitignore`.
+- **Preserved**: `aidlc/` (all spaces, `org.md`/`team.md`/`project.md`, knowledge, codekb, and active/past intents), your `.agents/hooks/config.json` `mode` (`advisory` or `strict`) and disabled hooks, custom user files under `.agents/`, and custom lines in `AGENTS.md` / `CLAUDE.md` / `.gitignore`.
+- **Upgrading from pre-`0.6.x`**: Active intents automatically backfill `brief.md` and `decisions.md` on `/aidlc --resume`. Because `project.md` is preserved untouched, add a `## UI & Design System` heading manually if you want persistent UI tokens across releases. If you edited a previously shipped `AGENTS.md`, the installer keeps your edits and prints a merge notice.
+
 ### Build a Local Release Bundle (`dist/`)
 
 ```bash
