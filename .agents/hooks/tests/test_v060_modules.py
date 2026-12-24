@@ -196,29 +196,31 @@ class TestV060QualityLockedModules(unittest.TestCase):
         req_dir = self.record / "inception" / "requirements-analysis"
         req_dir.mkdir(parents=True)
         content = "\n".join([
-            "# Requirements",          # line 1
-            "No TODO markers remain.",  # line 2 (must NOT flag)
-            "See [ftp](ftp://example.com/a).",  # line 3 (must NOT flag)
-            "~~~",                     # line 4
-            "TBD inside tilde fence",  # line 5
-            "~~~",                     # line 6
-            "````markdown",            # line 7
-            "```",                     # line 8
-            "TODO inside 4-backtick",  # line 9
-            "```",                     # line 10
-            "````",                    # line 11
-            "Real TBD on line 12.",    # line 12 (MUST flag with :12!)
-            "No TBD left; TODO: wire auth.",  # line 13 (n1: per-match negation still catches TODO!)
-            "```",                     # line 14 (unclosed fence)
-            "TODO inside unclosed",    # line 15 (must NOT flag)
+            "# Requirements",                       # line 1
+            "No TODO markers remain.",              # line 2 (must NOT flag)
+            "No TBD/TODO markers remain.",          # line 3 (m1: must NOT flag)
+            "No TBD or TODO items left.",           # line 4 (m1: must NOT flag)
+            "See [ftp](ftp://example.com/a).",      # line 5 (must NOT flag)
+            "~~~",                                  # line 6
+            "TBD inside tilde fence",               # line 7
+            "~~~",                                  # line 8
+            "````markdown",                         # line 9
+            "```",                                  # line 10
+            "TODO inside 4-backtick",               # line 11
+            "```",                                  # line 12
+            "````",                                 # line 13
+            "Real TBD on line 14.",                 # line 14 (MUST flag with :14!)
+            "No TBD left; TODO: wire auth.",        # line 15 (n1: per-match negation still catches TODO!)
+            "```",                                  # line 16 (unclosed fence)
+            "TODO inside unclosed",                 # line 17 (must NOT flag)
         ])
         (req_dir / "requirements.md").write_text(content + "\n", encoding="utf-8")
         res = run_cli(self.tmp, "check", "requirements-analysis", "--json")
         self.assertEqual(res.returncode, 1)
         errs = json.loads(res.stdout)["errors"]
-        self.assertEqual(len(errs), 2, f"Expected 2 errors (lines 12 and 13), got: {errs}")
-        self.assertIn(":12 ", errs[0])
-        self.assertIn(":13 ", errs[1])
+        self.assertEqual(len(errs), 2, f"Expected 2 errors (lines 14 and 15), got: {errs}")
+        self.assertIn(":14 ", errs[0])
+        self.assertIn(":15 ", errs[1])
 
         # m3: both flat and per-unit construction files are checked
         flat_cg = self.record / "construction" / "code-generation"
@@ -315,11 +317,91 @@ class TestV060QualityLockedModules(unittest.TestCase):
         self.assertEqual(r_bt_fail.returncode, 1)
         self.assertTrue(any("Mockup Parity failed" in e for e in json.loads(r_bt_fail.stdout)["errors"]))
 
-        # 4. build-and-test with passing `## Mockup Parity` table succeeds with rc=0
+        # 4. M1 regression: header-only tables (padded/aligned separators, custom header) MUST fail
+        for bad_empty in (
+            "# Summary\n\n## Mockup Parity\n| Mockup Element | Implemented? | Verified In | Status |\n| --- | --- | --- | --- |\n",
+            "# Summary\n\n## Mockup Parity\n| Screen | Status |\n|:---|---:|\n",
+            "# Summary\n\n```markdown\n## Mockup Parity\n| Element | Status |\n|---|---|\n| Sidebar | PASS |\n```\n",
+            "# Summary\n\n## Mockup Parity\n```markdown\n| Element | Status |\n|---|---|\n| Sidebar | PASS |\n```\n",
+        ):
+            summary_p.write_text(bad_empty, encoding="utf-8")
+            r_empty = run_cli(self.tmp, "check", "build-and-test", "--json")
+            self.assertEqual(r_empty.returncode, 1, f"Should fail for empty/fenced parity:\n{bad_empty}")
+
+        # 5. M1 regression: decorated/failing/empty statuses, non-last Status column, repeat sections MUST fail
+        for bad_status in (
+            "| Sidebar | Icon | Check | **FAIL** |",
+            "| Sidebar | Icon | Check | `FAIL` |",
+            "| Sidebar | Icon | Check | ❌ FAIL |",
+            "| Sidebar | Icon | Check | FAILED |",
+            "| Sidebar | Icon | Check | FAIL — colour wrong |",
+            "| Sidebar | Icon | Check | DRIFTED |",
+            "| Sidebar | Icon | Check | NOT VERIFIED |",
+            "| Sidebar | Icon | Check |  |",
+            "| Sidebar | Icon | Check | PASS (FAIL on mobile) |",
+        ):
+            summary_p.write_text(
+                "# Summary\n\n## Mockup Parity\n"
+                "| Element | Mockup | Verification | Status |\n"
+                "| --- | --- | --- | --- |\n"
+                f"{bad_status}\n",
+                encoding="utf-8",
+            )
+            r_bad = run_cli(self.tmp, "check", "build-and-test", "--json")
+            self.assertEqual(r_bad.returncode, 1, f"Should fail for status row: {bad_status}")
+
+        # Non-last Status column with FAIL fails; PASS with "Fixed earlier FAIL" in Notes passes
+        summary_p.write_text(
+            "# Summary\n\n## Mockup Parity\n"
+            "| Element | Status | Notes |\n"
+            "| --- | --- | --- |\n"
+            "| Sidebar | FAIL | Needs fix |\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(run_cli(self.tmp, "check", "build-and-test", "--json").returncode, 1)
+
+        summary_p.write_text(
+            "# Summary\n\n## Mockup Parity\n"
+            "| Element | Status | Notes |\n"
+            "| --- | --- | --- |\n"
+            "| Sidebar | ✅ **PASS** | Fixed earlier FAIL |\n"
+            "| Footer | DEVIATION — approved compact height | User approved |\n",
+            encoding="utf-8",
+        )
+        r_nonlast_ok = run_cli(self.tmp, "check", "build-and-test", "--json")
+        self.assertEqual(r_nonlast_ok.returncode, 0, r_nonlast_ok.stdout)
+
+        # Second ## Mockup Parity section with FAIL is NOT hidden by first passing section
+        summary_p.write_text(
+            "# Summary\n\n## Mockup Parity\n"
+            "| Element | Status |\n|---|---|\n| Header | PASS |\n\n"
+            "## Mockup Parity\n"
+            "| Element | Status |\n|---|---|\n| Modal | ❌ FAIL |\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(run_cli(self.tmp, "check", "build-and-test", "--json").returncode, 1)
+
+        # 6. m2 + m3: nested .html mockup detected; backend-only interaction-diagrams.md in rough-mockups skipped
+        shutil.rmtree(mk_dir)
+        rough_dir = self.record / "ideation" / "rough-mockups"
+        rough_dir.mkdir(parents=True)
+        (rough_dir / "interaction-diagrams.md").write_text("# API Flow\nClient -> Server\n", encoding="utf-8")
+        summary_p.write_text("# Summary\nBackend API tests passed.\n", encoding="utf-8")
+        r_backend = run_cli(self.tmp, "check", "build-and-test", "--json")
+        self.assertEqual(r_backend.returncode, 0, r_backend.stdout)
+
+        nested_html = mk_dir / "v2" / "home.html"
+        nested_html.parent.mkdir(parents=True)
+        nested_html.write_text("<html><body>Mockup</body></html>\n", encoding="utf-8")
+        r_html = run_cli(self.tmp, "check", "build-and-test", "--json")
+        self.assertEqual(r_html.returncode, 1)
+        self.assertTrue(any("Mockup Parity" in e for e in json.loads(r_html.stdout)["errors"]))
+
+        # 7. build-and-test with passing `## Mockup Parity` table succeeds with rc=0
         summary_p.write_text(
             "# Summary\n\n## Mockup Parity\n"
             "| Element / State | Approved Mockup | Built UI Verification | Status |\n"
-            "|---|---|---|---|\n"
+            "| --- | --- | --- | --- |\n"
             "| Sidebar rail | Icon rail | Verified in browser | PASS |\n",
             encoding="utf-8",
         )

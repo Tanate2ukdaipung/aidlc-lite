@@ -214,7 +214,7 @@ python3 -m unittest discover -s .agents/hooks/tests -v
 | `poc` | Minimal | 8 | Rapid time-boxed prototype / spike (`/aidlc-poc`, Promote/Archive exit gate) |
 | `bugfix` | Minimal | 9 | Root-cause diagnosis, fix, and regression test (`/aidlc-bugfix`) |
 | `express` | Minimal | 10 | Small-to-medium clear single-repo features — **auto-routed default** for everyday clear tasks (`/aidlc-express`) |
-| `mvp` | Standard | 23 | Lean end-to-end product launch (`/aidlc-mvp`, single approval per stage) |
+| `mvp` | Standard | 23 | Lean end-to-end product launch (`/aidlc-mvp`, no double summary confirmation) |
 | `feature` | Standard | 33 | Broad, cross-cutting full-lifecycle feature delivery (`/aidlc-feature`) |
 
 ### 6 Specialized Scopes (Auto-Matched by Domain Signals or `--scope <name>`)

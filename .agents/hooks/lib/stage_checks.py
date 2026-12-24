@@ -140,11 +140,14 @@ def _check_markdown_file(
                 errors.append(msg)
             else:
                 warnings.append(msg)
-        for m_tok in re.finditer(r"\b(TBD|TODO)\b", no_code):
-            prefix_slice = no_code[max(0, m_tok.start() - 16) : m_tok.start()]
-            if not re.search(r"\b(?:no|zero|without)\s+$", prefix_slice, re.IGNORECASE):
-                errors.append(f"{rel_label}:{lineno} contains unresolved TBD/TODO marker")
-                break
+        unnegated = re.sub(
+            r"\b(?:no|zero|without)\s+(?:tbd|todo)s?(?:\s*(?:/|\bor\b|\bnor\b|,)\s*(?:tbd|todo)s?)*\b",
+            "",
+            no_code,
+            flags=re.IGNORECASE,
+        )
+        if re.search(r"\b(?:TBD|TODO)\b", unnegated):
+            errors.append(f"{rel_label}:{lineno} contains unresolved TBD/TODO marker")
         if re.search(r"\{\{[^{}\n]+\}\}", no_code):
             errors.append(f"{rel_label}:{lineno} contains unresolved template token `{{{{...}}}}`")
 
@@ -381,22 +384,58 @@ def check_stage(root: Path, record_dir: Path, stage_slug: str) -> Dict[str, Any]
     }
 
 
+_MOCKUP_EXTENSIONS = {".md", ".html", ".htm", ".png", ".jpg", ".jpeg", ".webp", ".svg"}
+_NON_UI_DIAGRAM_STEMS = ("interaction-diagram", "system-interaction", "api-flow")
+
+
 def _find_intent_mockups(record_dir: Path) -> List[str]:
     """Return relative paths of approved mockup artifacts under the active intent."""
     found: List[str] = []
     for sub in ("inception/refined-mockups", "ideation/rough-mockups"):
         d = record_dir / sub
         if d.is_dir():
-            for p in sorted(d.glob("*.md")):
-                if p.name != "memory.md" and not p.name.endswith("-questions.md") and p.name != "review.md":
-                    found.append(_rel_label(p, record_dir))
-    for p in sorted(record_dir.rglob("*mockup*.md")):
-        if not p.is_file() or p.name == "memory.md" or p.name.endswith("-questions.md") or p.name == "review.md":
+            for p in sorted(d.rglob("*")):
+                if not p.is_file() or p.suffix.lower() not in _MOCKUP_EXTENSIONS:
+                    continue
+                if p.name == "memory.md" or p.name.endswith("-questions.md") or p.name == "review.md":
+                    continue
+                if sub == "ideation/rough-mockups" and any(tok in p.stem.lower() for tok in _NON_UI_DIAGRAM_STEMS):
+                    continue
+                rel = _rel_label(p, record_dir)
+                if rel not in found:
+                    found.append(rel)
+    for p in sorted(record_dir.rglob("*mockup*")):
+        if not p.is_file() or p.suffix.lower() not in _MOCKUP_EXTENSIONS:
+            continue
+        if p.name == "memory.md" or p.name.endswith("-questions.md") or p.name == "review.md":
             continue
         rel = _rel_label(p, record_dir)
         if rel not in found:
             found.append(rel)
     return found
+
+
+def _is_md_separator_row(line: str) -> bool:
+    s = line.strip()
+    return bool(re.fullmatch(r"\|[\s:\-\|]+", s)) and "-" in s
+
+
+def _split_md_table_row(line: str) -> List[str]:
+    inner = line.strip()
+    if inner.startswith("|"):
+        inner = inner[1:]
+    if inner.endswith("|") and not inner.endswith(r"\|"):
+        inner = inner[:-1]
+    return [cell.replace(r"\|", "|").strip() for cell in re.split(r"(?<!\\)\|", inner)]
+
+
+def _normalize_parity_status(raw_cell: str) -> Tuple[str, str]:
+    """Return (leading_status_token_upper, stripped_text) from a parity Status cell."""
+    cleaned = re.sub(r"[*_`~\[\]]+", "", raw_cell).strip()
+    cleaned = re.sub(r"^[^A-Za-z0-9]+", "", cleaned).strip()
+    m = re.match(r"^([A-Za-z]+)", cleaned)
+    token = m.group(1).upper() if m else ""
+    return token, cleaned
 
 
 def _check_mockup_parity(
@@ -418,29 +457,72 @@ def _check_mockup_parity(
                 )
         return errors, warnings
 
-    # build-and-test: require `## Mockup Parity` table in build-and-test-summary.md with no FAIL/DRIFT rows
+    # build-and-test: require `## Mockup Parity` table(s) in build-and-test-summary.md outside code fences,
+    # with at least one data row and every row's Status in the strict allowlist (PASS / DEVIATION).
     summaries = sorted((record_dir / "construction").rglob("build-and-test-summary.md")) if (record_dir / "construction").is_dir() else []
     for summary in summaries:
         rel = _rel_label(summary, record_dir)
-        text = summary.read_text(encoding="utf-8", errors="ignore")
-        sec = re.search(r"(?mi)^##\s+Mockup Parity\b(.*?)(?=^##\s+|\Z)", text, re.DOTALL)
-        if not sec:
+        raw_text = summary.read_text(encoding="utf-8", errors="ignore")
+        masked_text = "\n".join(_mask_fenced_code_lines(raw_text))
+        sections = list(re.finditer(r"(?mi)^##\s+Mockup Parity\b(.*?)(?=^##\s+|\Z)", masked_text, re.DOTALL))
+        if not sections:
             errors.append(
                 f"{rel}: missing `## Mockup Parity` verification table (intent has approved mockup(s): {label})"
             )
             continue
-        body = sec.group(1)
+
         data_rows = 0
-        for line in body.splitlines():
-            s = line.strip()
-            if not s.startswith("|") or s.startswith("|---") or s.lower().startswith("| element"):
-                continue
-            cells = [c.strip() for c in s.strip("|").split("|")]
-            if len(cells) >= 2:
-                data_rows += 1
-                status = cells[-1].upper()
-                if status in ("FAIL", "DRIFT", "MISMATCH"):
-                    errors.append(f"{rel}: Mockup Parity failed for `{cells[0]}` (status: {cells[-1]})")
+        for sec in sections:
+            body = sec.group(1)
+            # Split into contiguous pipe-table blocks so each table's header/status column is parsed accurately
+            table_blocks: List[List[str]] = []
+            cur_block: List[str] = []
+            for line in body.splitlines():
+                s = line.strip()
+                if s.startswith("|"):
+                    cur_block.append(s)
+                else:
+                    if cur_block:
+                        table_blocks.append(cur_block)
+                        cur_block = []
+            if cur_block:
+                table_blocks.append(cur_block)
+
+            for block in table_blocks:
+                header_cells: Optional[List[str]] = None
+                status_col = -1
+                for row_line in block:
+                    if _is_md_separator_row(row_line):
+                        continue
+                    cells = _split_md_table_row(row_line)
+                    if len(cells) < 2:
+                        continue
+                    if header_cells is None:
+                        header_cells = cells
+                        for idx, hcell in enumerate(header_cells):
+                            if "status" in hcell.lower():
+                                status_col = idx
+                                break
+                        continue
+                    data_rows += 1
+                    raw_status = (
+                        cells[status_col]
+                        if (status_col >= 0 and status_col < len(cells))
+                        else (cells[-1] if status_col < 0 else "")
+                    )
+                    token, cleaned = _normalize_parity_status(raw_status)
+                    has_bad_kw = bool(
+                        re.search(
+                            r"\b(?:FAIL|FAILED|DRIFT|DRIFTED|MISMATCH|NOT\s+VERIFIED|UNVERIFIED)\b",
+                            cleaned,
+                            re.IGNORECASE,
+                        )
+                    )
+                    if token not in ("PASS", "DEVIATION") or has_bad_kw:
+                        shown = raw_status if raw_status else "(empty)"
+                        errors.append(
+                            f"{rel}: Mockup Parity failed for `{cells[0]}` (status: {shown}; expected PASS or DEVIATION)"
+                        )
         if data_rows == 0:
             errors.append(f"{rel}: `## Mockup Parity` section has no verified table rows")
     return errors, warnings

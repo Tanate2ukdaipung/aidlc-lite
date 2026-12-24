@@ -10,7 +10,7 @@ Real-world workflow refinements (from multi-release iterative and greenfield MVP
 - **3-Layer Mockup-to-Code & Visual Testing Parity** (prevents built UI drifting from approved mockups):
   - **Plan**: `stage-protocol-construction.md` requires a numbered **Mockup Element Checklist** in `code-generation-plan.md` whenever approved mockups exist.
   - **Testing Gate**: `build-and-test` requires an explicit `## Mockup Parity` verification table in `build-and-test-summary.md` (never declaring UI testing green on backend/unit tests alone).
-  - **0-Token CLI Enforcement**: `.agents/hooks/lib/stage_checks.py` (`aidlc_cli.py check build-and-test` / `check code-generation`) automatically detects approved intent mockups and fails with `rc=1` if `## Mockup Parity` is missing, empty, or contains `FAIL`/`DRIFT`/`MISMATCH`.
+  - **0-Token CLI Enforcement**: `.agents/hooks/lib/stage_checks.py` (`aidlc_cli.py check build-and-test` / `check code-generation`) automatically detects approved intent mockups (`.md`, `.html`, `.png`, `.svg`, etc.) and fails with `rc=1` if `## Mockup Parity` is missing, empty, fenced-only, or contains any row whose `Status` is not `PASS` or `DEVIATION`.
 - **UI & Design System Memory**: Added `## UI & Design System` section to `aidlc/spaces/default/memory/project.md`, UI `--add refined-mockups` guidance on `express`, and multi-release version-to-version handoff guidance in `.agents/skills/aidlc/SKILL.md`.
 - **Always-On Compaction-Safe CLI Rules**: Added `aidlc_cli.py context-pack` (stage start / post-`/compact`) and `aidlc_cli.py check <stage>` (pre-gate) directly to `.agents/rules/aidlc-core.md` so agents keep invoking 0-token checks across long multi-compaction sessions.
 

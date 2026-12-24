@@ -199,6 +199,32 @@ class TestReleaseBundleAndInstaller(unittest.TestCase):
         self.assertTrue(custom_hook.is_file(), "n4: uninstall deleted user-added file under .agents/hooks/")
         self.assertFalse((mod_target / ".agents" / "hooks" / "aidlc_hook.py").exists())
 
+        # m4: legacy pre-0.6.1 install (stamp lacking managed_files) STILL preserves user-added files on uninstall
+        legacy_target = self.tmp / "greenfield-legacy-stamp"
+        legacy_target.mkdir()
+        r_leg = subprocess.run(
+            [sys.executable, str(INSTALL_SCRIPT), "--from-archive", str(zip_path), str(legacy_target)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_leg.returncode, 0, r_leg.stdout + "\n" + r_leg.stderr)
+        stamp_p = legacy_target / ".agents" / ".aidlc-lite-version"
+        stamp_data = json.loads(stamp_p.read_text(encoding="utf-8"))
+        stamp_data.pop("managed_files", None)
+        stamp_p.write_text(json.dumps(stamp_data, indent=2) + "\n", encoding="utf-8")
+        legacy_custom = legacy_target / ".agents" / "hooks" / "legacy_custom.py"
+        legacy_custom.write_text("# custom file on pre-0.6.1 install\n", encoding="utf-8")
+        r_leg_un = subprocess.run(
+            [sys.executable, str(INSTALL_SCRIPT), str(legacy_target), "--uninstall"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_leg_un.returncode, 0, r_leg_un.stdout + "\n" + r_leg_un.stderr)
+        self.assertTrue(legacy_custom.is_file(), "m4: legacy uninstall deleted user-added file under .agents/hooks/")
+        self.assertFalse((legacy_target / ".agents" / "hooks" / "aidlc_hook.py").exists())
+
     def test_install_brownfield_preserves_user_files_and_is_idempotent(self) -> None:
         target = self.tmp / "brownfield"
         (target / ".agents").mkdir(parents=True)

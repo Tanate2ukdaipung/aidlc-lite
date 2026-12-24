@@ -47,13 +47,13 @@ All workflow bookkeeping is plain Markdown updated directly with native file too
 - **Audit Trail**: `<record>/audit.md` — append-only chronological log of lifecycle events (`WORKFLOW_STARTED`, `PHASE_STARTED`, `STAGE_STARTED`, `DECISION_RECORDED`, `QUESTION_ANSWERED`, `STAGE_AWAITING_APPROVAL`, `GATE_APPROVED`, `STAGE_REVISING`, `STAGE_COMPLETED`, `STAGE_SKIPPED`, `STAGE_JUMPED`, `WORKFLOW_PARKED`, `WORKFLOW_COMPLETED`, etc.) following `.agents/workflows/knowledge/aidlc-shared/audit-format.md`.
 - **Stage Diary**: `<record>/<phase>/<stage>/memory.md` — created from `.agents/workflows/knowledge/aidlc-shared/memory-template.md` when a stage starts. Append timestamped bullets under `## Interpretations`, `## Deviations`, `## Tradeoffs`, and `## Open questions` as they arise.
 - **Rolling Brief & Decision Ledger**: `<record>/brief.md` (<= 35 lines, from `brief-template.md`) and `<record>/decisions.md` (from `decisions-template.md`) — created at initialization and updated after each stage so downstream stages read the compact capsule first, drill into only needed `consumes:` sections, and never re-ask settled decisions.
-- **Always-On Context Pack (Survives Compaction)**: At the start of every stage and immediately after `/compact` or session resume, run `python3 .agents/hooks/aidlc_cli.py context-pack` to load only non-empty policy rules (`org.md`/`team.md`/`project.md`/active phase) plus `brief.md` and `decisions.md` in one compact call.
+- **Compact Context Load**: At the start of every stage and immediately after `/compact` or session resume, run `python3 .agents/hooks/aidlc_cli.py context-pack` (when Python is available; otherwise read the non-empty policy files, `brief.md`, and `decisions.md` directly) to reload active rules and settled decisions concisely.
 
 ## 5. Advisory Quality Checks (No Strict Hooks)
 
 AI-DLC Lite replaces blocking Bun hooks with **advisory pre-gate checklists** under `.agents/workflows/sensors/`:
 
-- Before opening **any** stage approval gate, run `python3 .agents/hooks/aidlc_cli.py check <stage>` (0-token deterministic check for `produces:`, placeholders, broken links, `traceability.json`, unconfirmed `[ASSUMED]` decisions, and `## Mockup Parity` when approved mockups exist) and fix genuine defects before presenting the gate.
+- Before opening **any** stage approval gate, run `python3 .agents/hooks/aidlc_cli.py check <stage>` (when Python is available; otherwise inspect the stage artifacts manually) to check required deliverables, unresolved placeholders, broken links, `traceability.json`, unconfirmed `[ASSUMED]` decisions, and `## Mockup Parity` when approved mockups exist, and fix genuine defects before presenting the gate.
 - Also review the checklists listed in that stage's frontmatter `sensors:` field (`required-sections`, `upstream-coverage`, `traceability`, `claim-sources`, `linter`, `type-check`) when **Sensors: on**.
 - Fix genuine gaps or report any open items transparently at the gate so the human makes the final call. Never block the user with rigid hook machinery.
 

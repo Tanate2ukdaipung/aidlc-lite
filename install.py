@@ -516,10 +516,22 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
     stamp = _read_install_stamp(target_root)
     recorded_agents_sha = str(stamp.get("shipped_agents_sha256") or "")
     recorded_managed = stamp.get("managed_files") if isinstance(stamp.get("managed_files"), list) else []
-    source_agents_path = Path(__file__).resolve().parent / "AGENTS.md"
+    source_root = Path(__file__).resolve().parent
+    source_agents_path = source_root / "AGENTS.md"
     source_agents_sha = (
         _sha256_text(source_agents_path.read_text(encoding="utf-8")) if source_agents_path.is_file() else ""
     )
+    if not recorded_managed:
+        source_agents_dir = source_root / ".agents"
+        if source_agents_dir.is_dir():
+            recorded_managed = [
+                f".agents/{p.relative_to(source_agents_dir).as_posix()}"
+                for p in sorted(source_agents_dir.rglob("*"))
+                if p.is_file()
+                and "__pycache__" not in p.parts
+                and not p.name.endswith(".pyc")
+                and p.relative_to(source_agents_dir).as_posix() != "hooks.json"
+            ]
 
     enabler = target_root / ".agents" / "hooks" / "enable.py"
     if enabler.is_file():
