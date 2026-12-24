@@ -208,15 +208,17 @@ class TestV060QualityLockedModules(unittest.TestCase):
             "```",                     # line 10
             "````",                    # line 11
             "Real TBD on line 12.",    # line 12 (MUST flag with :12!)
-            "```",                     # line 13 (unclosed fence)
-            "TODO inside unclosed",    # line 14 (must NOT flag)
+            "No TBD left; TODO: wire auth.",  # line 13 (n1: per-match negation still catches TODO!)
+            "```",                     # line 14 (unclosed fence)
+            "TODO inside unclosed",    # line 15 (must NOT flag)
         ])
         (req_dir / "requirements.md").write_text(content + "\n", encoding="utf-8")
         res = run_cli(self.tmp, "check", "requirements-analysis", "--json")
         self.assertEqual(res.returncode, 1)
         errs = json.loads(res.stdout)["errors"]
-        self.assertEqual(len(errs), 1, f"Expected exactly 1 error on line 12, got: {errs}")
+        self.assertEqual(len(errs), 2, f"Expected 2 errors (lines 12 and 13), got: {errs}")
         self.assertIn(":12 ", errs[0])
+        self.assertIn(":13 ", errs[1])
 
         # m3: both flat and per-unit construction files are checked
         flat_cg = self.record / "construction" / "code-generation"
@@ -251,6 +253,12 @@ class TestV060QualityLockedModules(unittest.TestCase):
         self.assertEqual(pd["other_tokens"], 1000)
         self.assertEqual(pd["building_pct"], 75.0)
 
+        # n2: text report prints Other bullet so percentages sum to 100%
+        r_ptxt = run_cli(self.tmp, "usage", "--by-phase")
+        self.assertEqual(r_ptxt.returncode, 0, r_ptxt.stderr)
+        self.assertIn("Other (init/custom)", r_ptxt.stdout)
+        self.assertIn("25.0%", r_ptxt.stdout)
+
         r_sl = run_cli(self.tmp, "statusline")
         self.assertEqual(r_sl.returncode, 0, r_sl.stderr)
 
@@ -264,6 +272,59 @@ class TestV060QualityLockedModules(unittest.TestCase):
         # Unknown space reports a clear warning
         pack_missing = context_pack.build_context_pack(self.tmp, space="nonexistent-space", record_dir=None)
         self.assertTrue(pack_missing["warnings"])
+
+    def test_stage_checks_enforces_mockup_parity_when_mockups_exist(self) -> None:
+        # Seed an approved mockup artifact
+        mk_dir = self.record / "inception" / "refined-mockups"
+        mk_dir.mkdir(parents=True)
+        (mk_dir / "screens.md").write_text("# Screens\n- Header icon rail\n- Animated pill\n", encoding="utf-8")
+
+        # 1. code-generation plan without mockup reference triggers warning
+        cg_dir = self.record / "construction" / "code-generation"
+        cg_dir.mkdir(parents=True)
+        (cg_dir / "code-generation-plan.md").write_text("# Plan\nImplement UI.\n", encoding="utf-8")
+        (cg_dir / "code-generation-questions.md").write_text("[Answer]: Approve Plan\n", encoding="utf-8")
+        (cg_dir / "unit-test-instructions.md").write_text("# Tests\nRun unittest.\n", encoding="utf-8")
+        (cg_dir / "code-summary.md").write_text("# Summary\nDone.\n", encoding="utf-8")
+        (cg_dir / "traceability.json").write_text(json.dumps({"entries": []}), encoding="utf-8")
+        r_cg = run_cli(self.tmp, "check", "code-generation", "--json")
+        self.assertEqual(r_cg.returncode, 0, r_cg.stdout)
+        self.assertTrue(any("Mockup Element Checklist" in w for w in json.loads(r_cg.stdout)["warnings"]))
+
+        # 2. build-and-test without `## Mockup Parity` fails with rc=1
+        bt_dir = self.record / "construction" / "build-and-test"
+        bt_dir.mkdir(parents=True)
+        (bt_dir / "build-instructions.md").write_text("# Build\nRun make.\n", encoding="utf-8")
+        (bt_dir / "test-results.md").write_text("# Results\n10/10 passed.\n", encoding="utf-8")
+        (bt_dir / "cross-unit-traceability.md").write_text("# Trace\nOK.\n", encoding="utf-8")
+        summary_p = bt_dir / "build-and-test-summary.md"
+        summary_p.write_text("# Summary\nAll unit tests passed.\n", encoding="utf-8")
+        r_bt_missing = run_cli(self.tmp, "check", "build-and-test", "--json")
+        self.assertEqual(r_bt_missing.returncode, 1)
+        self.assertTrue(any("Mockup Parity" in e for e in json.loads(r_bt_missing.stdout)["errors"]))
+
+        # 3. build-and-test with a FAIL row in `## Mockup Parity` fails with rc=1
+        summary_p.write_text(
+            "# Summary\n\n## Mockup Parity\n"
+            "| Element / State | Approved Mockup | Built UI Verification | Status |\n"
+            "|---|---|---|---|\n"
+            "| Sidebar rail | Icon rail | Missing collapse | FAIL |\n",
+            encoding="utf-8",
+        )
+        r_bt_fail = run_cli(self.tmp, "check", "build-and-test", "--json")
+        self.assertEqual(r_bt_fail.returncode, 1)
+        self.assertTrue(any("Mockup Parity failed" in e for e in json.loads(r_bt_fail.stdout)["errors"]))
+
+        # 4. build-and-test with passing `## Mockup Parity` table succeeds with rc=0
+        summary_p.write_text(
+            "# Summary\n\n## Mockup Parity\n"
+            "| Element / State | Approved Mockup | Built UI Verification | Status |\n"
+            "|---|---|---|---|\n"
+            "| Sidebar rail | Icon rail | Verified in browser | PASS |\n",
+            encoding="utf-8",
+        )
+        r_bt_ok = run_cli(self.tmp, "check", "build-and-test", "--json")
+        self.assertEqual(r_bt_ok.returncode, 0, r_bt_ok.stdout)
 
 
 if __name__ == "__main__":

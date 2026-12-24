@@ -11,7 +11,7 @@ This workspace uses **AI-DLC Lite** — a pure-Markdown, cross-harness adaptatio
 Invoke `/aidlc` (or ask the agent to run the `aidlc` skill) followed by what you want to build, a scope, or a command:
 
 - `/aidlc <describe what you want to build>` — Auto-detects scope, confirms with you, and runs the lifecycle step by step.
-- `/aidlc --scope <scope> <description>` — Start directly with a chosen scope (`express`, `feature`, `bugfix`, `mvp`, `poc`, `refactor`, `infra`, `security-patch`, `classic`, `workshop`, `enterprise`).
+- `/aidlc --scope <scope> <description>` — Start directly with one of the **5 Core Modes** (`poc`, `bugfix`, `express`, `mvp`, `feature`) or **6 Specialized Scopes** (`security-patch`, `refactor`, `infra`, `classic`, `workshop`, `enterprise`).
 - `/aidlc --status` — Show current intent, active stage, progress, and next action.
 - `/aidlc --resume` — Resume the active workflow from `<record>/aidlc-state.md`.
 - `/aidlc --stage <slug>` — Jump to or run a specific stage (add `--single` to run it in isolation without advancing the main workflow).
@@ -21,7 +21,7 @@ Invoke `/aidlc` (or ask the agent to run the `aidlc` skill) followed by what you
 - `/aidlc --review <adversarial|advisory|none>` — Override stage review intensity.
 - `/aidlc compose "<task>"` — Propose a tailored stage plan (stops for approval before changing the workflow).
 - `/aidlc --doctor` — Validate workspace files and active workflow state.
-- `/aidlc --version` — Print the AI-DLC Lite version (`0.6.0`, based on AI-DLC v2.11.5 methodology).
+- `/aidlc --version` — Print the AI-DLC Lite version (`0.6.1`, based on AI-DLC v2.11.5 methodology).
 
 You can also invoke any stage directly via its skill (e.g., `/aidlc-requirements-analysis`, `/aidlc-domain-design`, `/aidlc-code-generation`) or scope shortcut (`/aidlc-poc`, `/aidlc-express`, `/aidlc-feature`, `/aidlc-bugfix`, `/aidlc-mvp`, `/aidlc-security-patch`).
 

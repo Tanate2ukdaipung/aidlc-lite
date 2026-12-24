@@ -81,19 +81,19 @@ aidlc-lite/
 Open your target project repo in **Antigravity, Claude Code, Codex, Cursor, Copilot, Kiro, or OpenCode** and paste:
 
 ```markdown
-Install AI-DLC Lite v0.6.0 from https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.6.0 into this repo:
-1. Download `aidlc-lite-v0.6.0.tar.gz` and `SHA256SUMS.txt` into `/tmp/aidlc-lite-install`.
+Install AI-DLC Lite v0.6.1 from https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.6.1 into this repo:
+1. Download `aidlc-lite-v0.6.1.tar.gz` and `SHA256SUMS.txt` into `/tmp/aidlc-lite-install`.
 2. Verify the SHA-256 checksum against `SHA256SUMS.txt` (`shasum -a 256 -c` / `sha256sum -c`).
 3. Extract and run:
-   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.6.0/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.6.0.tar.gz --harness <antigravity|claude|codex|cursor|copilot|kiro-ide|kiro-cli|opencode> --mode advisory --verify`
+   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.6.1/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.6.1.tar.gz --harness <antigravity|claude|codex|cursor|copilot|kiro-ide|kiro-cli|opencode> --mode advisory --verify`
 4. Delete `/tmp/aidlc-lite-install` and show `git status --short` (do not commit yet).
 ```
 
 ### Option B — Install From GitHub Release in Your Terminal
 
 ```bash
-# 1. Download & verify the v0.6.0 release bundle, then install into the current repo:
-VERSION="v0.6.0" && TMP_DIR="$(mktemp -d)"
+# 1. Download & verify the v0.6.1 release bundle, then install into the current repo:
+VERSION="v0.6.1" && TMP_DIR="$(mktemp -d)"
 curl -fsSL "https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/${VERSION}/aidlc-lite-${VERSION}.tar.gz" -o "${TMP_DIR}/aidlc-lite-${VERSION}.tar.gz"
 curl -fsSL "https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/${VERSION}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt"
 (cd "${TMP_DIR}" && grep "aidlc-lite-${VERSION}.tar.gz" SHA256SUMS.txt | shasum -a 256 -c -)
@@ -101,8 +101,8 @@ tar -xzf "${TMP_DIR}/aidlc-lite-${VERSION}.tar.gz" -C "${TMP_DIR}"
 python3 "${TMP_DIR}/aidlc-lite-${VERSION}/install.py" . --harness antigravity --mode advisory --verify
 rm -rf "${TMP_DIR}"
 
-# 2. Or quick pinned one-liner from the v0.6.0 release tag:
-AIDLC_REF="v0.6.0" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.6.0/install.sh \
+# 2. Or quick pinned one-liner from the v0.6.1 release tag:
+AIDLC_REF="v0.6.1" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.6.1/install.sh \
   | bash -s -- /path/to/your-repo --verify
 
 # 3. Preview without writing (`--dry-run`) or cleanly uninstall (`--uninstall`, preserves `aidlc/`):
@@ -113,27 +113,27 @@ python3 install.py /path/to/your-repo --uninstall
 ### Build a Local Release Bundle (`dist/`)
 
 ```bash
-# Generates deterministic dist/aidlc-lite-v0.6.0.{tar.gz,zip}, SHA256SUMS.txt, and manifest.json
+# Generates deterministic dist/aidlc-lite-v0.6.1.{tar.gz,zip}, SHA256SUMS.txt, and manifest.json
 # and verifies greenfield + brownfield archive installs automatically:
 python3 scripts/build_release.py --verify
 ```
 
-## Quick Start (`v0.6.0`)
+## Quick Start (`v0.6.1`)
 
 1. Install into your project using `install.py` / `install.sh` above (or open this workspace directly).
 2. In your AI coding agent, run:
    - `/aidlc --doctor` — Verify the installation and hook paths.
-   - `/aidlc Build a REST API for inventory management` — **Smart Mode Auto-Routing**: detects the best-fit scope (routing clear small/medium features to `express` instead of 33-stage `feature`) and asks a single mode-routing-only confirmation question.
+   - `/aidlc Build a REST API for inventory management` — **Smart Mode Auto-Routing**: detects the best-fit scope from the **5 Core Modes** (routing clear small/medium features to `express`, suggesting `poc` first when wrapping an unproven external platform) and asks a single mode-routing-only confirmation question.
    - **Skip routing with scope shortcuts**: `/aidlc-poc <idea>` (8-stage spike with Promote/Archive exit gate), `/aidlc-express <feature>`, `/aidlc-bugfix <bug>`, `/aidlc-mvp <product>`, `/aidlc-feature <feature>`, or `/aidlc-security-patch <issue>`.
-   - `/aidlc --qa-mode file` — Force classic `*-questions.md` file Q&A even when a stage has `<= 4` blocking questions (by default, `v0.6.0` uses **Risk-Gated Propose-First**: high-impact/irreversible decisions are always asked inline, reversible defaults are tracked as `[ASSUMED]` in `<record>/decisions.md`, and `<record>/brief.md` keeps downstream context compact).
+   - `/aidlc --qa-mode file` — Force classic `*-questions.md` file Q&A even when a stage has `<= 4` blocking questions (by default, **Risk-Gated Propose-First** asks high-impact/irreversible decisions inline, tracks reversible defaults as `[ASSUMED]` in `<record>/decisions.md`, and keeps `<record>/brief.md` compact).
    - `/aidlc --status` / `/aidlc --resume` — Check progress or resume across sessions (automatically backfilling `brief.md`/`decisions.md` on pre-`0.6.0` intents).
    - `/aidlc-<stage>` — Run any individual stage in isolation (e.g., `/aidlc-requirements-analysis`, `/aidlc-domain-design`).
-3. Optional 0-token CLI helpers:
+3. Optional 0-token CLI helpers (invoked automatically via always-on rules across compactions):
    - `python3 .agents/hooks/aidlc_cli.py context-pack` — Bundle non-empty memory rules + `brief.md` + `decisions.md` (skips empty template stubs).
-   - `python3 .agents/hooks/aidlc_cli.py check <stage>` — Run deterministic 0-token pre-gate checks (`produces:`, placeholders, links, `traceability.json`, `[ASSUMED]` decisions).
+   - `python3 .agents/hooks/aidlc_cli.py check <stage>` — Run deterministic 0-token pre-gate checks (`produces:`, placeholders, links, `traceability.json`, `[ASSUMED]` decisions, and `## Mockup Parity` when approved mockups exist).
    - `python3 .agents/hooks/aidlc_cli.py usage --by-phase` — Compare Planning (`ideation + inception`) vs. Building (`construction`) token usage.
 
-## Optional Universal Hooks & Team-Scale CLI (`v0.6.0` — Python 3 Stdlib, Zero Bun)
+## Optional Universal Hooks & Team-Scale CLI (`v0.6.1` — Python 3 Stdlib, Zero Bun)
 
 AI-DLC Lite works 100% as pure Markdown (`v0.1.0`), and ships **10 lightweight, advisory-by-default hooks** plus a **unified zero-Bun CLI** written purely in **Python 3 stdlib** (`.agents/hooks/aidlc_hook.py`, `.agents/hooks/aidlc_cli.py`, `.agents/hooks/lib/` — zero Bun, zero `npm`/`pip` packages, zero `~/.kiro/settings/permissions.yaml` edits).
 
@@ -205,20 +205,27 @@ python3 -m unittest discover -s .agents/hooks/tests -v
 2. **Managed AI-DLC Lite Block** (`# >>> aidlc-lite managed ... >>>` … `# <<< aidlc-lite managed <<<`): Ignores per-user cursors and local scratch (`aidlc/active-space`, `active-intent`, `.aidlc-*`, `aidlc/diagnostics/`). Updated idempotently via `python3 .agents/hooks/enable.py --sync-gitignore` without overwriting user lines.
 3. **Project / User-Specific Ignores**: Everything outside the managed markers belongs to your project and is never overwritten. For personal machine-local ignores that shouldn't be committed at all, use `.git/info/exclude` or `~/.config/git/ignore`.
 
-## Scopes at a Glance
+## Scopes at a Glance (5 Core Modes + 6 Specialized Scopes)
+
+### 5 Core Modes (Everyday Work)
 
 | Scope | Depth | Stages | Best For |
 |---|---|---|---|
 | `poc` | Minimal | 8 | Rapid time-boxed prototype / spike (`/aidlc-poc`, Promote/Archive exit gate) |
 | `bugfix` | Minimal | 9 | Root-cause diagnosis, fix, and regression test (`/aidlc-bugfix`) |
 | `express` | Minimal | 10 | Small-to-medium clear single-repo features — **auto-routed default** for everyday clear tasks (`/aidlc-express`) |
-| `refactor` | Standard | 10 | Behavior-preserving code restructuring |
-| `security-patch` | Standard | 10 | Targeted vulnerability remediation (`/aidlc-security-patch`) |
-| `infra` | Standard | 15 | Infrastructure & IaC changes |
-| `mvp` | Standard | 23 | Lean end-to-end product launch (`/aidlc-mvp`) |
-| `classic` | Standard | 18 | Inception → Construction through Build and Test (skips Ideation, CI Pipeline, Operation) |
-| `workshop` | Standard | 26 | Guided workshop / hands-on build |
+| `mvp` | Standard | 23 | Lean end-to-end product launch (`/aidlc-mvp`, single approval per stage) |
 | `feature` | Standard | 33 | Broad, cross-cutting full-lifecycle feature delivery (`/aidlc-feature`) |
+
+### 6 Specialized Scopes (Auto-Matched by Domain Signals or `--scope <name>`)
+
+| Scope | Depth | Stages | Best For |
+|---|---|---|---|
+| `security-patch` | Standard | 10 | Targeted vulnerability / CVE / auth remediation (`/aidlc-security-patch`) |
+| `refactor` | Standard | 10 | Behavior-preserving code restructuring |
+| `infra` | Standard | 15 | Infrastructure, Terraform, Docker, K8s & IaC changes |
+| `classic` | Standard | 18 | Inception → Construction through Build and Test (skips Ideation, CI Pipeline, Operation) |
+| `workshop` | Standard | 26 | Guided workshop / hands-on lab build |
 | `enterprise` | Comprehensive | 33 | Full governance, threat modeling, ADRs, and compliance |
 
 ## License, Attribution & Disclaimer

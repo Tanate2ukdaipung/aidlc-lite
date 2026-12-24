@@ -2,6 +2,28 @@
 
 All notable changes to **AI-DLC Lite** are documented in this file.
 
+## [0.6.1] - 2026-12-24
+
+Real-world workflow refinements (from multi-release iterative and greenfield MVP sessions), progressive 5-Core-Mode disclosure, 3-layer Mockup-to-Code visual testing parity, and `v0.6.0` Round 2 QA polish (`n1–n5`).
+
+### Added
+- **3-Layer Mockup-to-Code & Visual Testing Parity** (prevents built UI drifting from approved mockups):
+  - **Plan**: `stage-protocol-construction.md` requires a numbered **Mockup Element Checklist** in `code-generation-plan.md` whenever approved mockups exist.
+  - **Testing Gate**: `build-and-test` requires an explicit `## Mockup Parity` verification table in `build-and-test-summary.md` (never declaring UI testing green on backend/unit tests alone).
+  - **0-Token CLI Enforcement**: `.agents/hooks/lib/stage_checks.py` (`aidlc_cli.py check build-and-test` / `check code-generation`) automatically detects approved intent mockups and fails with `rc=1` if `## Mockup Parity` is missing, empty, or contains `FAIL`/`DRIFT`/`MISMATCH`.
+- **UI & Design System Memory**: Added `## UI & Design System` section to `aidlc/spaces/default/memory/project.md`, UI `--add refined-mockups` guidance on `express`, and multi-release version-to-version handoff guidance in `.agents/skills/aidlc/SKILL.md`.
+- **Always-On Compaction-Safe CLI Rules**: Added `aidlc_cli.py context-pack` (stage start / post-`/compact`) and `aidlc_cli.py check <stage>` (pre-gate) directly to `.agents/rules/aidlc-core.md` so agents keep invoking 0-token checks across long multi-compaction sessions.
+
+### Changed
+- **`mvp` now defaults to `summary_confirmation: off`** (`.agents/workflows/scopes/aidlc-mvp.md`), eliminating double-approval per stage while keeping every stage gate and `Plan Approval: on` intact.
+- **Progressive Scope Disclosure (5 Core Modes + 6 Specialized Scopes)**: `README.md`, `AGENTS.md`, and `.agents/skills/aidlc/SKILL.md` (`--help` & Step B) present `poc`, `bugfix`, `express`, `mvp`, and `feature` as the 5 everyday choices while keeping all 11 upstream scopes intact.
+- **PoC-First Routing Hint & Continuous Loop Rules** in `.agents/skills/aidlc/SKILL.md`: recommends `poc` first → `Promote to mvp` when wrapping an unproven external platform, and explicitly instructs continuous execution from Initialization into Stage 1 and from gate approval into the next stage without extra pauses.
+
+### Fixed
+- **Per-match TODO/TBD negation** (`n1`, `.agents/hooks/lib/stage_checks.py`): `no|zero|without TBD/TODO` now exempts only the negated phrase rather than skipping the entire line.
+- **Phase telemetry text breakdown** (`n2`, `.agents/hooks/lib/usage_ledger.py`): `format_phase_usage_report()` now prints the `Other (init/custom)` bullet when `other_tokens > 0` so Markdown percentages sum to 100%.
+- **Surgical `--uninstall` & `--dry-run` polish** (`n3`, `n4`, `n5`, `install.py`): records installed `managed_files` in `.agents/.aidlc-lite-version` so `--uninstall` preserves user-added files inside `.agents/hooks/` and `.agents/workflows/`; fixes `--dry-run` `.gitignore` wording (`would remove`); adds a clear merge notice when upgrading over a modified shipped `AGENTS.md`.
+
 ## [0.6.0] - 2026-12-07
 
 Quality-Locked Ship-First & Low-Token release — cuts Q&A turns and planning token usage while preserving 90–95% of Original AI-DLC engineering rigor, with **zero new ceremony switches** and **zero edits to the 33 stage files**.

@@ -37,6 +37,11 @@
 
 <!-- Technology choices locked for this project. -->
 
+## UI & Design System
+
+<!-- Durable UI tokens, layout rules, icon/status conventions, and animation style locked for this project. -->
+<!-- Example: Sidebar collapses to icon rail; working indicator uses subtle pulse; pause badge has no animation. -->
+
 ## Decided
 
 <!-- Decisions made in earlier stages that should not be re-asked. -->

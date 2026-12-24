@@ -10,7 +10,7 @@ runner: true
 guard_policy: off
 sensors: on
 learnings: on
-summary_confirmation: on
+summary_confirmation: off
 plan_approval: on
 collaborators: off
 ---
@@ -27,7 +27,7 @@ operations weight.
 
 Guard Policy defaults to `off`: inputs that change after an approval are recorded and announced in one line instead of reopening it. Human approval gates and the audit trail stay in force. A team memory holding `Mode: strict` still wins.
 
-- Sensors: `on` · Learnings: `on` · Summary confirmation: `on` · Plan approval: `on` · Collaborators: `off`
+- Sensors: `on` · Learnings: `on` · Summary confirmation: `off` · Plan approval: `on` · Collaborators: `off`
 - Collaborators are `off`: each stage runs with its lead agent only. `/aidlc --collaborators on` brings the support agents in.
 
 Override per intent with `/aidlc --sensors on|off`, `--learnings on|off`, `--summary-confirmation on|off`, `--plan-approval on|off` and `--collaborators on|off`. See `.agents/rules/aidlc-core.md` for what each switch does.

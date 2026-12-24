@@ -162,7 +162,7 @@ class TestReleaseBundleAndInstaller(unittest.TestCase):
         self.assertEqual(r_m1.returncode, 0, r_m1.stdout + "\n" + r_m1.stderr)
         agents_p = mod_target / "AGENTS.md"
         agents_p.write_text(agents_p.read_text(encoding="utf-8") + "\n## My Team Notes\nKeep this.\n", encoding="utf-8")
-        # Upgrade must preserve user addition
+        # Upgrade must preserve user addition and emit clear merge notice (n5)
         r_m1_up = subprocess.run(
             [sys.executable, str(INSTALL_SCRIPT), "--from-archive", str(zip_path), str(mod_target)],
             capture_output=True,
@@ -170,8 +170,23 @@ class TestReleaseBundleAndInstaller(unittest.TestCase):
             check=False,
         )
         self.assertEqual(r_m1_up.returncode, 0, r_m1_up.stdout + "\n" + r_m1_up.stderr)
+        self.assertIn("preserved modified AGENTS.md", r_m1_up.stdout)
         self.assertIn("## My Team Notes\nKeep this.", agents_p.read_text(encoding="utf-8"))
-        # Uninstall must NOT delete modified AGENTS.md
+
+        # n4: user-added file inside .agents/hooks/ must survive --uninstall; n3: --dry-run uses "would remove"
+        custom_hook = mod_target / ".agents" / "hooks" / "my_custom_hook.py"
+        custom_hook.write_text("# user custom hook\n", encoding="utf-8")
+        r_dry_un = subprocess.run(
+            [sys.executable, str(INSTALL_SCRIPT), str(mod_target), "--uninstall", "--dry-run"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(r_dry_un.returncode, 0, r_dry_un.stdout + "\n" + r_dry_un.stderr)
+        self.assertIn("would remove managed AI-DLC block from .gitignore", r_dry_un.stdout)
+        self.assertTrue((mod_target / ".agents" / "hooks" / "aidlc_hook.py").is_file())
+
+        # Uninstall must NOT delete modified AGENTS.md or custom user file inside .agents/hooks/
         r_m1_un = subprocess.run(
             [sys.executable, str(INSTALL_SCRIPT), str(mod_target), "--uninstall"],
             capture_output=True,
@@ -181,6 +196,8 @@ class TestReleaseBundleAndInstaller(unittest.TestCase):
         self.assertEqual(r_m1_un.returncode, 0, r_m1_un.stdout + "\n" + r_m1_un.stderr)
         self.assertTrue(agents_p.is_file(), "M1: uninstall deleted user-modified AGENTS.md")
         self.assertIn("## My Team Notes\nKeep this.", agents_p.read_text(encoding="utf-8"))
+        self.assertTrue(custom_hook.is_file(), "n4: uninstall deleted user-added file under .agents/hooks/")
+        self.assertFalse((mod_target / ".agents" / "hooks" / "aidlc_hook.py").exists())
 
     def test_install_brownfield_preserves_user_files_and_is_idempotent(self) -> None:
         target = self.tmp / "brownfield"

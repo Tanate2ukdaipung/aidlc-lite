@@ -43,6 +43,7 @@ Before planning or generating code, resolve the active Testing Posture from `aid
    - Scope & target Unit/Bolt
    - Active **Testing Posture** (`## Testing Contract`: methodology, ordering, coverage floor, test commands)
    - Ordered file-by-file change plan (files to create, modify, or delete, with purpose and requirement traceability)
+   - **Mockup Element Checklist** (mandatory whenever the intent contains approved mockups under `refined-mockups/`, `rough-mockups/`, or `*mockup*.md`): numbered list of every approved screen, layout region, state/icon/animation, and interaction to implement verbatim, plus any `## UI & Design System` rules from `project.md`
    - Risks, dependencies, and rollback notes
 4. Write `<record>/construction/[<unit>/]code-generation/unit-test-instructions.md` (concise 5–20 lines at `Minimal` depth: exact test command, test file path(s), and requirement-to-test mapping).
 5. **MANDATORY PLAN APPROVAL STOP**: Record the Plan Approval section in `code-generation-questions.md`, present `code-generation-plan.md` and `unit-test-instructions.md` to the user with structured options (`Approve Plan`, `Request Changes`, `Other`) via `question-rendering.md`, and **END THE TURN**. Do **not** create or modify application source code before the user approves the plan.
@@ -66,9 +67,10 @@ Before planning or generating code, resolve the active Testing Posture from `aid
 6. Run the configured reviewer (`aidlc-architecture-reviewer-agent`, unless `--review none`) per `stage-protocol-reviewer.md`.
 7. Open the final `code-generation` approval gate (ensuring all `produces:` files exist: `code-generation-plan.md`, `unit-test-instructions.md`, `code-summary.md`, `traceability.json`).
 
-### Build & Test Deliverables (Strategy-Aware Parity)
+### Build & Test Deliverables (Strategy-Aware Parity + Mockup Verification)
 In `build-and-test`, always create every required `produces:` deliverable (concise 5–20 lines at `Minimal` depth):
 - **Always required (`Minimal`+)**: `build-instructions.md`, `build-and-test-summary.md`, `test-results.md`, and `cross-unit-traceability.md` (verified against `traceability.json`).
+- **Mockup-to-Code Visual & Behavioral Parity (Mandatory when approved mockups exist)**: Whenever the intent has approved mockups (`refined-mockups/`, `rough-mockups/`, or `*mockup*.md`), **never declare UI testing green on unit/backend tests alone**. Inspect the built UI against every item in the approved mockup (using browser/screenshot verification when available, or explicit DOM/component diff inspection) and include a `## Mockup Parity` Markdown table in `build-and-test-summary.md` (`| Element / State | Approved Mockup | Built UI Verification | Status |` with `PASS` / `FAIL` / `DEVIATION`). Fix any `FAIL` or unintended drift before opening the gate — `aidlc_cli.py check build-and-test` enforces the presence and pass status of `## Mockup Parity` automatically at 0 LLM tokens.
 - **Added at `Standard` test strategy**: `integration-test-instructions.md`.
 - **Added at `Comprehensive` test strategy**: `performance-test-instructions.md`, `security-test-instructions.md`.
 

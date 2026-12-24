@@ -14,7 +14,7 @@ Non-destructive guarantees:
 Usage:
   python3 install.py /path/to/target-repo
   python3 install.py /path/to/target-repo --harness antigravity claude --mode advisory --verify
-  python3 install.py --from-archive dist/aidlc-lite-v0.6.0.tar.gz /path/to/target-repo
+  python3 install.py --from-archive dist/aidlc-lite-v0.6.1.tar.gz /path/to/target-repo
   python3 install.py /path/to/target-repo --dry-run
   python3 install.py /path/to/target-repo --uninstall
 """
@@ -82,7 +82,7 @@ def read_version(source_root: Path) -> str:
                 return ver.strip()
         except (OSError, ValueError) as exc:
             print(f"[aidlc-lite] warning: could not read version from {cfg_path}: {exc}", file=sys.stderr)
-    return "0.6.0"
+    return "0.6.1"
 
 
 def _is_safe_member_path(base: Path, member_name: str) -> bool:
@@ -127,7 +127,14 @@ def extract_archive(archive_path: Path, tmp_dir: Path) -> Path:
     raise ValueError(f"Archive {archive_path.name} does not contain an `.agents/` directory.")
 
 
-def _copy_tree_filtered(src: Path, dst: Path, *, dry_run: bool) -> int:
+def _copy_tree_filtered(
+    src: Path,
+    dst: Path,
+    *,
+    dry_run: bool,
+    target_root: Optional[Path] = None,
+    recorded_files: Optional[List[str]] = None,
+) -> int:
     """Copy directory tree skipping `__pycache__`, `.pyc`, and `.DS_Store`. Returns file count."""
     count = 0
     for root_str, dirs, files in os.walk(src):
@@ -141,6 +148,11 @@ def _copy_tree_filtered(src: Path, dst: Path, *, dry_run: bool) -> int:
             if not dry_run:
                 d_file.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(s_file, d_file)
+            if recorded_files is not None and target_root is not None:
+                try:
+                    recorded_files.append(d_file.relative_to(target_root).as_posix())
+                except ValueError:
+                    pass
             count += 1
     return count
 
@@ -272,6 +284,11 @@ def _install_agents_md(src_root: Path, target_root: Path, *, force: bool, dry_ru
         return "AGENTS.md managed block already up to date"
     if not dry_run:
         dst.write_text(updated, encoding="utf-8")
+    if cur.lstrip().startswith("# AI-DLC Lite ("):
+        return (
+            "preserved modified AGENTS.md and appended managed AI-DLC block "
+            "(review/merge older AI-DLC text above the block)"
+        )
     return "updated managed AI-DLC block in existing AGENTS.md (user content preserved)"
 
 
@@ -355,10 +372,17 @@ def install_into_repo(
 
     # 1. Copy .agents/{rules,skills,workflows,hooks}
     total_copied = 0
+    managed_files: List[str] = []
     for sub in ("rules", "skills", "workflows"):
         s_dir = src_agents / sub
         if s_dir.is_dir():
-            total_copied += _copy_tree_filtered(s_dir, target_root / ".agents" / sub, dry_run=dry_run)
+            total_copied += _copy_tree_filtered(
+                s_dir,
+                target_root / ".agents" / sub,
+                dry_run=dry_run,
+                target_root=target_root,
+                recorded_files=managed_files,
+            )
 
     # Copy .agents/hooks/* while preserving user's config.json
     src_hooks = src_agents / "hooks"
@@ -377,12 +401,14 @@ def install_into_repo(
                 if not dry_run:
                     d_file.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(s_file, d_file)
+                managed_files.append(d_file.relative_to(target_root).as_posix())
                 total_copied += 1
 
     print(f"  - {prefix}synced .agents/ payload ({total_copied} files)")
 
     if (src_hooks / "config.json").is_file():
         print(f"  - {prefix}{_merge_config_json(src_hooks / 'config.json', dst_hooks / 'config.json', dry_run=dry_run)}")
+        managed_files.append(".agents/hooks/config.json")
 
     if (src_agents / "hooks.json").is_file():
         print(f"  - {prefix}{_merge_hooks_json(src_agents / 'hooks.json', target_root / '.agents' / 'hooks.json', dry_run=dry_run)}")
@@ -395,7 +421,7 @@ def install_into_repo(
     print(f"  - {prefix}{_install_agents_md(src_root, target_root, force=force, dry_run=dry_run)}")
     print(f"  - {prefix}{_install_claude_md(src_root, target_root, force=force, dry_run=dry_run)}")
 
-    # 4. Write install stamp (including shipped AGENTS.md hash for safe upgrade/uninstall)
+    # 4. Write install stamp (including shipped AGENTS.md hash & managed file list for safe uninstall)
     if not dry_run:
         stamp_path = target_root / ".agents" / ".aidlc-lite-version"
         shipped_agents = src_root / "AGENTS.md"
@@ -403,6 +429,7 @@ def install_into_repo(
             "version": version,
             "installed_at": utc_now_iso(),
             "source": source_label,
+            "managed_files": sorted(set(managed_files)),
         }
         if shipped_agents.is_file():
             stamp_data["shipped_agents_sha256"] = _sha256_text(shipped_agents.read_text(encoding="utf-8"))
@@ -485,8 +512,10 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
     verb_prune = "would prune" if dry_run else "pruned"
     print(f"{prefix}Uninstalling AI-DLC Lite from: {target_root}")
 
-    # Capture shipped AGENTS.md hash before deleting .agents/.aidlc-lite-version
-    recorded_agents_sha = str(_read_install_stamp(target_root).get("shipped_agents_sha256") or "")
+    # Capture install stamp (shipped AGENTS.md hash + managed file list) before deleting .agents/.aidlc-lite-version
+    stamp = _read_install_stamp(target_root)
+    recorded_agents_sha = str(stamp.get("shipped_agents_sha256") or "")
+    recorded_managed = stamp.get("managed_files") if isinstance(stamp.get("managed_files"), list) else []
     source_agents_path = Path(__file__).resolve().parent / "AGENTS.md"
     source_agents_sha = (
         _sha256_text(source_agents_path.read_text(encoding="utf-8")) if source_agents_path.is_file() else ""
@@ -508,29 +537,50 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
                 print(f"  - warning: enable.py uninstall returned {res.returncode}: {res.stderr.strip()}")
             print("  - removed AI-DLC Lite hook registrations from all harnesses")
 
-    # Remove AI-DLC managed paths under .agents/
-    remove_paths = [
-        target_root / ".agents" / "rules" / "aidlc-core.md",
-        target_root / ".agents" / "rules" / "aidlc-memory.md",
-        target_root / ".agents" / "hooks",
-        target_root / ".agents" / "workflows",
-        target_root / ".agents" / ".aidlc-lite-version",
-    ]
-    skills_dir = target_root / ".agents" / "skills"
-    if skills_dir.is_dir():
-        for child in sorted(skills_dir.iterdir()):
-            if child.name == "aidlc" or child.name.startswith("aidlc-"):
-                remove_paths.append(child)
-
+    # Remove AI-DLC managed paths under .agents/ (preserving user-added files when managed_files is recorded)
     removed_count = 0
-    for p in remove_paths:
-        if p.exists():
-            if not dry_run:
-                if p.is_dir():
-                    shutil.rmtree(p)
-                else:
-                    p.unlink()
-            removed_count += 1
+    agents_root = (target_root / ".agents").resolve()
+    if recorded_managed:
+        for rel_item in list(recorded_managed) + [".agents/.aidlc-lite-version"]:
+            if not isinstance(rel_item, str) or not rel_item.startswith(".agents/"):
+                continue
+            cand = (target_root / rel_item).resolve()
+            try:
+                cand.relative_to(agents_root)
+            except ValueError:
+                continue
+            if cand.is_file() or cand.is_symlink():
+                if not dry_run:
+                    cand.unlink()
+                removed_count += 1
+        # Clean Python bytecode caches inside .agents/hooks/
+        hooks_dir = target_root / ".agents" / "hooks"
+        if hooks_dir.is_dir():
+            for pyc_dir in sorted(hooks_dir.rglob("__pycache__"), reverse=True):
+                if pyc_dir.is_dir():
+                    if not dry_run:
+                        shutil.rmtree(pyc_dir)
+    else:
+        remove_paths = [
+            target_root / ".agents" / "rules" / "aidlc-core.md",
+            target_root / ".agents" / "rules" / "aidlc-memory.md",
+            target_root / ".agents" / "hooks",
+            target_root / ".agents" / "workflows",
+            target_root / ".agents" / ".aidlc-lite-version",
+        ]
+        skills_dir = target_root / ".agents" / "skills"
+        if skills_dir.is_dir():
+            for child in sorted(skills_dir.iterdir()):
+                if child.name == "aidlc" or child.name.startswith("aidlc-"):
+                    remove_paths.append(child)
+        for p in remove_paths:
+            if p.exists():
+                if not dry_run:
+                    if p.is_dir():
+                        shutil.rmtree(p)
+                    else:
+                        p.unlink()
+                removed_count += 1
     print(f"  - {prefix}{verb_remove} {removed_count} AI-DLC Lite path(s) under .agents/")
 
     # Strip aidlc-lite key from .agents/hooks.json (delete file only if empty)
@@ -583,13 +633,19 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
             elif removed_agents and "@AGENTS.md" in cur:
                 print(f"  - {prefix}note: kept custom CLAUDE.md (still references @AGENTS.md)")
 
-    # Prune empty installer-created directories (never removes non-empty user directories or aidlc/)
+    # Prune empty installer-created directories bottom-up (never removes non-empty user dirs or aidlc/)
     pruned_dirs: List[str] = []
+    agents_dir = target_root / ".agents"
+    if agents_dir.is_dir():
+        for sub_dir in sorted(agents_dir.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+            if sub_dir.is_dir() and not any(sub_dir.iterdir()):
+                if not dry_run:
+                    try:
+                        sub_dir.rmdir()
+                    except OSError:
+                        continue
+                pruned_dirs.append(sub_dir.relative_to(target_root).as_posix())
     for rel_dir in (
-        ".agents/rules",
-        ".agents/skills",
-        ".agents/hooks",
-        ".agents/workflows",
         ".agents",
         ".claude",
         ".cursor",
@@ -610,7 +666,7 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
                     continue
             pruned_dirs.append(rel_dir)
     if pruned_dirs:
-        print(f"  - {prefix}{verb_prune} {len(pruned_dirs)} empty directory(ies): {', '.join(pruned_dirs)}")
+        print(f"  - {prefix}{verb_prune} {len(pruned_dirs)} empty directory(ies)")
 
     # Clean managed block from .gitignore
     gi_path = target_root / ".gitignore"
@@ -626,7 +682,7 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
             new_gi = f"{before}\n\n{after}" if (before and after) else (f"{before}\n" if before else after)
             if not dry_run:
                 gi_path.write_text(new_gi, encoding="utf-8")
-            print(f"  - {prefix}removed managed AI-DLC block from .gitignore (user lines preserved)")
+            print(f"  - {prefix}{verb_remove} managed AI-DLC block from .gitignore (user lines preserved)")
 
     print("Note: `aidlc/` (your team memory, knowledge, and intent artifacts) was intentionally preserved.")
     return 0

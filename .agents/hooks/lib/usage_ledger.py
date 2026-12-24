@@ -449,6 +449,8 @@ def format_phase_usage_report(data: Dict[str, Any]) -> str:
     )
     if data["operation_tokens"] > 0:
         lines.append(f"- **Operation**: {_format_tok(data['operation_tokens'])} tok ({data['operation_pct']}%)")
+    if data.get("other_tokens", 0) > 0:
+        lines.append(f"- **Other (init/custom)**: {_format_tok(data['other_tokens'])} tok ({data.get('other_pct', 0.0)}%)")
     if data["untagged_tokens"] > 0:
         lines.append(f"- **Untagged**: {_format_tok(data['untagged_tokens'])} tok")
     lines.extend(["", "| Phase | Entries/Files | Total Tokens | Est. USD |", "|---|---|---|---|"])

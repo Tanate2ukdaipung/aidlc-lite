@@ -140,10 +140,11 @@ def _check_markdown_file(
                 errors.append(msg)
             else:
                 warnings.append(msg)
-        if re.search(r"(?<!\bno )(?<!\bzero )(?<!\bwithout )\b(TBD|TODO)\b", no_code, re.IGNORECASE):
-            # Only flag uppercase TBD/TODO markers (avoid lowercase prose like "todo list")
-            if re.search(r"\b(TBD|TODO)\b", no_code) and not re.search(r"\b(?:no|zero|without)\s+(?:TBD|TODO)\b", no_code, re.IGNORECASE):
+        for m_tok in re.finditer(r"\b(TBD|TODO)\b", no_code):
+            prefix_slice = no_code[max(0, m_tok.start() - 16) : m_tok.start()]
+            if not re.search(r"\b(?:no|zero|without)\s+$", prefix_slice, re.IGNORECASE):
                 errors.append(f"{rel_label}:{lineno} contains unresolved TBD/TODO marker")
+                break
         if re.search(r"\{\{[^{}\n]+\}\}", no_code):
             errors.append(f"{rel_label}:{lineno} contains unresolved template token `{{{{...}}}}`")
 
@@ -362,6 +363,13 @@ def check_stage(root: Path, record_dir: Path, stage_slug: str) -> Dict[str, Any]
     if assumed:
         warnings.append(f"{len(assumed)} unconfirmed [ASSUMED] decision(s) in decisions.md to review at gate")
 
+    # 5. 0-Token Mockup Parity Check (when intent has approved mockups)
+    mockup_files = _find_intent_mockups(record_dir)
+    if mockup_files and stage_slug in ("code-generation", "build-and-test"):
+        m_err, m_warn = _check_mockup_parity(record_dir, stage_slug, mockup_files)
+        errors.extend(m_err)
+        warnings.extend(m_warn)
+
     return {
         "ok": len(errors) == 0,
         "stage": stage_slug,
@@ -371,6 +379,71 @@ def check_stage(root: Path, record_dir: Path, stage_slug: str) -> Dict[str, Any]
         "warnings": warnings,
         "assumed_decisions": assumed,
     }
+
+
+def _find_intent_mockups(record_dir: Path) -> List[str]:
+    """Return relative paths of approved mockup artifacts under the active intent."""
+    found: List[str] = []
+    for sub in ("inception/refined-mockups", "ideation/rough-mockups"):
+        d = record_dir / sub
+        if d.is_dir():
+            for p in sorted(d.glob("*.md")):
+                if p.name != "memory.md" and not p.name.endswith("-questions.md") and p.name != "review.md":
+                    found.append(_rel_label(p, record_dir))
+    for p in sorted(record_dir.rglob("*mockup*.md")):
+        if not p.is_file() or p.name == "memory.md" or p.name.endswith("-questions.md") or p.name == "review.md":
+            continue
+        rel = _rel_label(p, record_dir)
+        if rel not in found:
+            found.append(rel)
+    return found
+
+
+def _check_mockup_parity(
+    record_dir: Path,
+    stage_slug: str,
+    mockup_files: List[str],
+) -> Tuple[List[str], List[str]]:
+    errors: List[str] = []
+    warnings: List[str] = []
+    label = ", ".join(mockup_files[:3])
+    if stage_slug == "code-generation":
+        plans = sorted((record_dir / "construction").rglob("code-generation-plan.md")) if (record_dir / "construction").is_dir() else []
+        for plan in plans:
+            text = plan.read_text(encoding="utf-8", errors="ignore")
+            if "mockup" not in text.lower():
+                warnings.append(
+                    f"{_rel_label(plan, record_dir)}: intent has approved mockup(s) ({label}) — "
+                    "add a Mockup Element Checklist before writing UI code"
+                )
+        return errors, warnings
+
+    # build-and-test: require `## Mockup Parity` table in build-and-test-summary.md with no FAIL/DRIFT rows
+    summaries = sorted((record_dir / "construction").rglob("build-and-test-summary.md")) if (record_dir / "construction").is_dir() else []
+    for summary in summaries:
+        rel = _rel_label(summary, record_dir)
+        text = summary.read_text(encoding="utf-8", errors="ignore")
+        sec = re.search(r"(?mi)^##\s+Mockup Parity\b(.*?)(?=^##\s+|\Z)", text, re.DOTALL)
+        if not sec:
+            errors.append(
+                f"{rel}: missing `## Mockup Parity` verification table (intent has approved mockup(s): {label})"
+            )
+            continue
+        body = sec.group(1)
+        data_rows = 0
+        for line in body.splitlines():
+            s = line.strip()
+            if not s.startswith("|") or s.startswith("|---") or s.lower().startswith("| element"):
+                continue
+            cells = [c.strip() for c in s.strip("|").split("|")]
+            if len(cells) >= 2:
+                data_rows += 1
+                status = cells[-1].upper()
+                if status in ("FAIL", "DRIFT", "MISMATCH"):
+                    errors.append(f"{rel}: Mockup Parity failed for `{cells[0]}` (status: {cells[-1]})")
+        if data_rows == 0:
+            errors.append(f"{rel}: `## Mockup Parity` section has no verified table rows")
+    return errors, warnings
 
 
 def format_check_report(result: Dict[str, Any]) -> str:

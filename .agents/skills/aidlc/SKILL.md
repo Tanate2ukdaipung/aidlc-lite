@@ -22,8 +22,8 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
 
 | Flag / Command | Action |
 |---|---|
-| `--version` | Print `AI-DLC Lite v0.6.0 (AI-DLC v2.11.5 methodology — pure Markdown + optional Python 3 universal hooks & team CLI)` and stop. |
-| `--help` | Print the command table, the 11 scopes from `.agents/workflows/scope-matrix.md`, and stop. |
+| `--version` | Print `AI-DLC Lite v0.6.1 (AI-DLC v2.11.5 methodology — pure Markdown + optional Python 3 universal hooks & team CLI)` and stop. |
+| `--help` | Print the command table, the **5 Core Modes** (`poc`, `bugfix`, `express`, `mvp`, `feature`) up front plus the **6 Specialized Scopes** (`security-patch`, `refactor`, `infra`, `classic`, `workshop`, `enterprise`) from `.agents/workflows/scope-matrix.md`, and stop. |
 | `--doctor` | Run the **Workspace Doctor** check (Section 7 below) and stop. |
 | `--status` | Read `<record>/aidlc-state.md` and report active space, active intent, scope, depth, test strategy, completed/pending stages, and next step. Stop. |
 | `--resume` | Load `<record>/aidlc-state.md`. If parked, clear the park note and append `WORKFLOW_UNPARKED` to `audit.md`. If `<record>/brief.md` or `<record>/decisions.md` is missing (pre-`0.6.0` intent), create them from `brief-template.md` / `decisions-template.md`. Present the resume checkpoint or continue the active stage. |
@@ -68,23 +68,26 @@ Parse whatever the user passed after `/aidlc` (or in their natural-language requ
    Then stop and wait for their answer.
 
 ### Step B: Auto-Route & Confirm Mode (Mode-Only Question for new work)
-1. Consult `.agents/workflows/scope-matrix.md` and `.agents/workflows/scopes/` to auto-detect the best-fit scope from keywords, task size, and workspace state (greenfield vs brownfield) — do **not** default everyday clear tasks to 33-stage `feature`:
-   - `poc` (8 stages, Minimal) — Time-boxed prototype, spike, or experiment to validate an idea.
-   - `bugfix` (9 stages, Minimal) — Bug, crash, broken behavior, or regression fix with targeted tests.
-   - `security-patch` (10 stages, Standard) — Vulnerability, CVE, auth, or secret remediation.
-   - `refactor` (10 stages, Standard) — Behavior-preserving cleanup, rename, or restructuring.
-   - `express` (10 stages, Minimal) — **Default for small-to-medium clear single-repo features/enhancements** needing concise requirements, code, and tests.
-   - `infra` (15 stages, Standard) — Infrastructure, IaC (Terraform/Docker/K8s), CI, or operational provisioning.
-   - `classic` (18 stages, Standard) — Inception → Construction through Build and Test (skips Ideation, CI Pipeline, and Operation).
-   - `mvp` (23 stages, Standard) — New greenfield product or multi-unit lean launch.
-   - `workshop` (26 stages, Standard) — Guided hands-on learning / lab session.
-   - `feature` (33 stages, Standard) — Broad, cross-cutting feature needing full Ideation through Operation.
-   - `enterprise` (33 stages, Comprehensive) — Regulated / compliance-heavy full governance.
+1. Consult `.agents/workflows/scope-matrix.md` and `.agents/workflows/scopes/` to auto-detect the best-fit scope from keywords, task size, and workspace state (greenfield vs brownfield) — do **not** default everyday clear tasks to 33-stage `feature`. Present the **5 Core Modes** as primary choices and surface the **6 Specialized Scopes** when strong domain keywords match:
+   - **5 Core Modes (everyday choices)**:
+     - `poc` (8 stages, Minimal) — Time-boxed prototype, spike, or experiment to validate an idea (Promote or Archive).
+     - `bugfix` (9 stages, Minimal) — Bug, crash, broken behavior, or regression fix with targeted tests.
+     - `express` (10 stages, Minimal) — **Default for small-to-medium clear single-repo features/enhancements** needing concise requirements, code, and tests. *(If the task includes UI changes, note in one line after mode selection that `--add refined-mockups` locks UI before coding.)*
+     - `mvp` (23 stages, Standard) — New greenfield product or multi-unit lean launch.
+     - `feature` (33 stages, Standard) — Broad, cross-cutting feature needing full Ideation through Operation.
+   - **6 Specialized Scopes (auto-matched on clear domain signals or explicit `--scope`)**:
+     - `security-patch` (10 stages, Standard) — Vulnerability, CVE, auth, or secret remediation.
+     - `refactor` (10 stages, Standard) — Behavior-preserving cleanup, rename, or restructuring.
+     - `infra` (15 stages, Standard) — Infrastructure, IaC (Terraform/Docker/K8s), CI, or operational provisioning.
+     - `classic` (18 stages, Standard) — Inception → Construction through Build and Test (skips Ideation, CI Pipeline, and Operation).
+     - `workshop` (26 stages, Standard) — Guided hands-on learning / lab session.
+     - `enterprise` (33 stages, Comprehensive) — Regulated / compliance-heavy full governance.
+   - **Unproven-Integration PoC-First Hint**: When a new product wraps an external runtime/tool or depends on a high-risk unproven technical assumption (auth/proxy/sandbox/third-party API), include a crisp 1-line watch-out recommending **`poc` first → `Promote to mvp`** so hard technical facts are proven before drawing mockups.
 2. **Mode-only confirmation rule**:
    - If the user explicitly passed `--scope <name>` or invoked a shortcut skill (`/aidlc-poc`, `/aidlc-express`, `/aidlc-bugfix`, `/aidlc-mvp`, `/aidlc-feature`, `/aidlc-security-patch`), start immediately with no routing question.
    - Otherwise, ask **one clean, mode-routing-only structured question** via `question-rendering.md` — **do NOT mix depth, test strategy, ceremony switches, or requirements questions into this prompt**:
      - Option 1: `<auto-detected scope> (Recommended)` — stage count + 1-line rationale
-     - Option 2: Closest step-up or step-down alternative (e.g., `mvp` if `express` is recommended; `express` if `mvp` is recommended)
+     - Option 2: Closest step-up or step-down alternative (e.g., `mvp` if `express` is recommended; `poc` or `express` if `mvp` is recommended)
      - Option 3: Second alternative (e.g., `poc` or `feature`)
      - Option 4: `Other` (choose any of the 11 scopes or run `compose`)
 
@@ -97,6 +100,7 @@ When creating a new intent record `<record> = aidlc/spaces/<space>/intents/<YYMM
    - Create `<record>/aidlc-state.md` from `.agents/workflows/knowledge/aidlc-shared/state-template.md`, populating the Stage Progress checklist from `.agents/workflows/scope-matrix.md` for the chosen scope and the Scope Configuration ceremony fields (Guard Policy, Sensors, Learnings, Summary Confirmation, Plan Approval, Collaborators) from the scope file's frontmatter.
    - Create `<record>/brief.md` from `.agents/workflows/knowledge/aidlc-shared/brief-template.md` and `<record>/decisions.md` from `.agents/workflows/knowledge/aidlc-shared/decisions-template.md`.
    - Create `<record>/audit.md` and append `WORKFLOW_STARTED`, `WORKSPACE_SCAFFOLDED`, `WORKSPACE_SCANNED`, `WORKSPACE_INITIALISED`, and `PHASE_STARTED`.
+4. **Continuous Transition (No Pause After Initialization)**: Immediately enter and execute the first in-scope stage (Section 3) in the **same turn** — do not stop or ask for approval after Initialization `0.1–0.3`.
 
 ---
 
@@ -169,8 +173,8 @@ Before marking the stage `[?]` and presenting the approval gate:
   4. If crossing a phase boundary, update `Phase Progress` and append `PHASE_COMPLETED` + `PHASE_STARTED`.
   5. If no more `EXECUTE` stages remain:
      - When the active scope is **`poc`**, write `<record>/construction/poc-verdict.md` and present the **PoC Verdict & Exit Decision** per `.agents/workflows/scopes/aidlc-poc.md` (`Promote to mvp`, `Promote to feature`, `Archive spike`, or `Iterate spike`) via `question-rendering.md`, log `POC_VERDICT` in `audit.md`, and act on the user's choice (`--scope mvp|feature` re-applying the new scope's frontmatter defaults into **Scope Configuration** while keeping explicit user overrides, resetting `code-generation`/`build-and-test` to `[ ]`, and logging `SCOPE_CHANGED` + `CEREMONY_CHANGED` + backward `STAGE_JUMPED`; `Status: Completed` + `WORKFLOW_COMPLETED` + archive with `WORKFLOW_ARCHIVED`; or `STAGE_JUMPED` back to `intent-capture`/`requirements-analysis`).
-     - Otherwise, mark `Status: Completed`, append `WORKFLOW_COMPLETED`, present a clean completion summary with all key artifact paths, offer one line to promote any stable repo-wide entries from `<record>/decisions.md` into `aidlc/spaces/<space>/memory/project.md` (`DECISION_PROMOTED`), and stop.
-  6. Otherwise proceed to the next in-scope stage.
+     - Otherwise, mark `Status: Completed`, append `WORKFLOW_COMPLETED`, present a clean completion summary with all key artifact paths, offer one line to promote any stable repo-wide architecture or `## UI & Design System` entries from `<record>/decisions.md` into `aidlc/spaces/<space>/memory/project.md` (`DECISION_PROMOTED`) and optionally update `aidlc/spaces/<space>/roadmap.md` before starting a follow-up version intent, and stop.
+  6. **Continuous Execution Until Next Gate**: Otherwise, immediately start and run the next in-scope stage in the **same turn** up to its own blocking question or approval gate — never end the turn just to ask whether to start the next stage.
 
 ---
 

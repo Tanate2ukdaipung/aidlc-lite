@@ -16,6 +16,7 @@ EXPECTED_CEREMONY = {
     "bugfix": ("off", "on", "off", "off", "on", "off"),
     "poc": ("off", "off", "off", "off", "off", "off"),
     "classic": ("off", "on", "on", "off", "on", "off"),
+    "mvp": ("off", "on", "on", "off", "on", "off"),
     "enterprise": ("strict", "on", "on", "on", "on", "on"),
 }
 DEFAULT_CEREMONY = ("off", "on", "on", "on", "on", "off")
@@ -121,6 +122,24 @@ class TestScopes(unittest.TestCase):
         self.assertTrue((WORKFLOWS / "knowledge" / "aidlc-shared" / "decisions-template.md").is_file())
         audit_fmt = (WORKFLOWS / "knowledge" / "aidlc-shared" / "audit-format.md").read_text(encoding="utf-8")
         self.assertIn("DECISION_PROMOTED", audit_fmt)
+
+    def test_v061_five_core_modes_mockup_parity_and_always_on_cli(self) -> None:
+        skill_text = (REPO_ROOT / ".agents" / "skills" / "aidlc" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("5 Core Modes", skill_text)
+        self.assertIn("6 Specialized Scopes", skill_text)
+        self.assertIn("PoC-First Hint", skill_text)
+        self.assertIn("Continuous Execution Until Next Gate", skill_text)
+
+        core_text = (REPO_ROOT / ".agents" / "rules" / "aidlc-core.md").read_text(encoding="utf-8")
+        self.assertIn("aidlc_cli.py context-pack", core_text)
+        self.assertIn("aidlc_cli.py check", core_text)
+
+        const_text = (WORKFLOWS / "protocols" / "stage-protocol-construction.md").read_text(encoding="utf-8")
+        self.assertIn("Mockup Element Checklist", const_text)
+        self.assertIn("## Mockup Parity", const_text)
+
+        proj_mem = (REPO_ROOT / "aidlc" / "spaces" / "default" / "memory" / "project.md").read_text(encoding="utf-8")
+        self.assertIn("## UI & Design System", proj_mem)
 
 
 if __name__ == "__main__":

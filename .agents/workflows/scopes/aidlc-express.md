@@ -39,6 +39,8 @@ it, Build and Test verifies it, and the Operation tail can deploy and observe
 the result. Reviewers are disabled by `review_cap: none`. Minimal testing still
 requires requirement-driven unit tests with a happy-path floor per component.
 
+**UI changes in `express`**: When an `express` task introduces or redesigns UI screens, components, or visual states, suggest `/aidlc --add refined-mockups` (or lock an approved mockup artifact before `code-generation`), record durable styling/motion rules in `aidlc/spaces/<space>/memory/project.md` under `## UI & Design System`, and verify built UI against the approved mockup via the `## Mockup Parity` table in `build-and-test-summary.md`.
+
 The swarm path is structurally unreachable because `express` skips Units
 Generation, so no Unit DAG can exist. Reverse Engineering remains CONDITIONAL
 to provide brownfield understanding when existing code is present. The deploy
