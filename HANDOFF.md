@@ -12,8 +12,8 @@
 |---|---|
 | **Current Version** | `0.7.0` |
 | **Upstream Methodology** | AI-DLC `v2.11.5` (pure-Markdown, zero-Bun adaptation) |
-| **Release Tag / Commit** | `v0.7.0` (pending commit & tag) |
-| **Last Pushed Release** | `v0.6.1` at `6f40894` (`https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.6.1`) |
+| **Release Tag / Commit** | `v0.7.0` at `40cb8f4` (`https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.7.0`) |
+| **Last Pushed Release** | `v0.7.0` at `40cb8f4` (`https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.7.0`) |
 | **Git Object Format** | `sha256` (GitHub remote: `Tanate2ukdaipung/aidlc-lite`) |
 | **Unit Test Baseline** | `77/77` passing (`python3 -m unittest discover -s .agents/hooks/tests -v`) |
 | **Release Bundle Baseline** | `242` tracked payload files (`python3 scripts/build_release.py --verify`) |
@@ -23,7 +23,7 @@
 
 ## 2. Release History Summary
 
-- **`v0.7.0`** (cutting release) — **Flow-Wide Resource Awareness (Context/Token Diet, Intent-Scoped Budgets & Local/Remote CPU/RAM/Disk) + Claude Code Slash-Command Registration**:
+- **`v0.7.0`** (`40cb8f4`, pushed) — **Flow-Wide Resource Awareness (Context/Token Diet, Intent-Scoped Budgets & Local/Remote CPU/RAM/Disk) + Claude Code Slash-Command Registration**:
   - Added `.agents/hooks/lib/host_resources.py` and `aidlc_cli.py resources [--host ...] [--hosts-from-config] [--tool docker|kubectl] [--timeout N] [--json]` (0-network local CPU/load/RAM/Disk + on-demand read-only non-interactive SSH/`docker`/`kubectl` probes, strictly advisory and fail-open).
   - Replaced blanket delegated knowledge preflight (~20k+ tokens/dispatch) across all 14 agent personas with targeted on-demand loading, slimmed `aidlc-composer-agent.md` from ~48.5 KB to ~6.3 KB, added phase-filtered `org.md` + host snapshot + size advisory to `context_pack.py`, added `brief.md`/`decisions.md` size warnings to `stage_checks.py`, and deduplicated `aidlc_hook.py` stage-produces helpers via `stage_checks.py`.
   - Added §11 Resource Awareness in `aidlc-core.md`, §15 in `stage-protocol.md`, model-tier & host-bounded parallelism rules in `SKILL.md` and multi-agent/construction/swarm protocols, plus pre-action compute checks in 5 heavy stages.
