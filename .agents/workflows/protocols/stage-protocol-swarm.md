@@ -16,9 +16,10 @@ Parallel Construction is optional and only applies when ALL of the following hol
 
 ## 2. Executing a Parallel Wave
 
-1. **Isolate each Unit's write scope**:
+1. **Check host compute capacity & isolate each Unit's write scope**:
+   - Run `python3 .agents/hooks/aidlc_cli.py resources` (plus `--host <target>` / `--tool docker|kubectl` if the wave builds on a related remote host or container runtime) and **cap parallel workers to `recommended_concurrency`** (run sequentially when local or target host CPU, RAM, or Disk pressure is `high`).
    - Assign each parallel Unit explicit non-overlapping directory/file ownership (or a dedicated `git worktree add`).
-   - Pass each worker subagent: the `aidlc-developer-agent` persona, active layered rules, that Unit's design/contract specs, its Testing Posture, and its isolated output paths (`<record>/construction/<unit>/`).
+   - Pass each worker subagent: the `aidlc-developer-agent` persona, `context-pack` (or non-empty policy files + `brief.md` + `decisions.md`), that Unit's targeted design/contract specs, its Testing Posture, and its isolated output paths (`<record>/construction/<unit>/`).
 2. **Plan Approval first**: Each Unit must still produce its `code-generation-plan.md` and receive user approval before modifying application source code (you may batch the plans of one wave into a single consolidated Plan Approval gate).
 3. **Collect & integrate**:
    - Once all Units in the wave finish coding and unit tests, run an integrated `build-and-test` check across the combined workspace to catch cross-unit integration issues.

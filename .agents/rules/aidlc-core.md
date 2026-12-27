@@ -93,3 +93,15 @@ Switches are changed per intent with `/aidlc --sensors|--learnings|--summary-con
 - When appending a bullet under a `## ` heading in a method or memory file, keep exactly one blank line between it and the next `## ` heading. Do not add a trailing blank line at end of file.
 - A summary confirmation stays valid when an `## Assumption Confirmation` section is appended after a blank-delimited `---` divider. Substantive edits to the confirmed answers still need a new confirmation.
 - When a review-findings table row has the wrong number of cells, report the actual and expected cell counts and the expected column order. Suggest a missing value or an unescaped `|` in an earlier cell. Do not guess which column was omitted, and do not close the review until the row is corrected.
+
+## 11. Resource Awareness Across Every Flow (Advisory & Fail-Open)
+
+Every flow (all 11 scopes, 33 stages, `--single`, and `compose`) must stay mindful of **LLM context/tokens**, **model tier**, and **host + related-host compute resources (CPU, RAM, Disk)**:
+
+- **Context & read discipline**: Start stages with `python3 .agents/hooks/aidlc_cli.py context-pack` (phase-filtered by default; `--full` when full `org.md` text is needed). Search/grep first and read targeted line ranges instead of full large files. Never blanket-read `.agents/workflows/knowledge/` directories; load only the specific guide referenced by the stage. Do not re-read files already captured in `brief.md`, `decisions.md`, or `codekb/` unless editing or verifying specific lines. Keep `brief.md <= 35 lines` and `decisions.md` concise.
+- **Bounded command & log output**: Pipe verbose shell, test, build, or log commands through `head`, `tail`, `grep`, or `jq` (target `<= 50` lines per capture) so raw output does not bloat context.
+- **Model-tier & parallelism discipline**: Use lightweight/fast subagent models (when the harness supports model selection) for purely mechanical work (file inventory scans, test command runners); reserve full-reasoning models for requirements, architecture/contract design, code generation, and reviews.
+- **Host & related-host CPU, RAM, and Disk awareness**:
+  - Respect the local host's `recommended_concurrency` and pressure status (`CPU!` / `RAM!` / `DISK!`) surfaced by `aidlc_cli.py context-pack`, `aidlc_cli.py resources`, and `aidlc_cli.py statusline` — cap parallel subagents, builds, and tests accordingly (drop to `1` when pressure is `high`).
+  - Before running heavy builds, test suites, migrations, container/cluster actions, or parallel tasks on a **related remote host** accessed via SSH, `docker`, `kubectl`, or other infra tools, run a lightweight read-only check (`python3 .agents/hooks/aidlc_cli.py resources --host <target>` or `--tool docker|kubectl`) and throttle concurrency or warn the user softly if CPU, RAM, or Disk is constrained.
+  - All resource checks and budget advisories (`.agents/hooks/config.json` → `resources`) are **strictly advisory and fail-open** — never block a workflow or trigger interactive SSH password prompts.

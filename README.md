@@ -27,13 +27,17 @@ AI-DLC Lite uses the open `AGENTS.md` + `.agents/` Agent Skills standard so it w
 | **OpenCode** | `AGENTS.md`, `.agents/skills/` | Works out of the box |
 | **GitHub Copilot** | `AGENTS.md`, `.agents/skills/` | Works out of the box |
 | **Kiro IDE / Kiro CLI** | Reads `AGENTS.md` & `.agents/skills/` (for older builds expecting `.kiro/skills`, symlink `.kiro/skills -> ../.agents/skills`) | Works out of the box (optional symlink for legacy builds) |
-| **Claude Code** | Reads `CLAUDE.md` (`@AGENTS.md`) (optional symlink `.claude/skills -> ../.agents/skills` for slash-command discovery) | Works out of the box (optional symlink for `/aidlc` menu) |
+| **Claude Code** | Reads `CLAUDE.md` (`@AGENTS.md`); slash commands are discovered only under `.claude/skills` | **Required for `/aidlc`**: `--harness claude` or `enable.py claude` |
 
-Optional symlinks if a specific IDE only scans its legacy folder:
+**Claude Code (required for slash commands).** Without this step, `/aidlc` and the stage and scope commands are not registered:
 ```bash
-# Optional — only if your IDE build does not scan .agents/skills directly:
+python3 .agents/hooks/enable.py claude   # or: install.py <repo> --harness claude
+```
+It enables the hooks and links `.agents/skills` to `.claude/skills`. If `.claude/skills` already exists, each AI-DLC skill is linked inside it and your own skills are left alone. Where symlinks aren't available (some Windows setups) the skills are copied instead; re-run the command (or `enable.py --refresh`) after upgrading. A copy you have edited or added files to is kept, not overwritten. Restart Claude Code afterwards. `enable.py claude --uninstall` removes the links and unedited copies.
+
+Optional symlink for older Kiro builds that only scan their legacy folder:
+```bash
 mkdir -p .kiro && ln -s ../.agents/skills .kiro/skills
-mkdir -p .claude && ln -s ../.agents/skills .claude/skills
 ```
 
 ## Directory Structure
@@ -81,19 +85,19 @@ aidlc-lite/
 Open your target project repo in **Antigravity, Claude Code, Codex, Cursor, Copilot, Kiro, or OpenCode** and paste:
 
 ```markdown
-Install AI-DLC Lite v0.6.1 from https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.6.1 into this repo:
-1. Download `aidlc-lite-v0.6.1.tar.gz` and `SHA256SUMS.txt` into `/tmp/aidlc-lite-install`.
+Install AI-DLC Lite v0.7.0 from https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.7.0 into this repo:
+1. Download `aidlc-lite-v0.7.0.tar.gz` and `SHA256SUMS.txt` into `/tmp/aidlc-lite-install`.
 2. Verify the SHA-256 checksum against `SHA256SUMS.txt` (`shasum -a 256 -c` / `sha256sum -c`).
 3. Extract and run:
-   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.6.1/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.6.1.tar.gz --harness <antigravity|claude|codex|cursor|copilot|kiro-ide|kiro-cli|opencode> --mode advisory --verify`
+   `python3 /tmp/aidlc-lite-install/aidlc-lite-v0.7.0/install.py . --from-archive /tmp/aidlc-lite-install/aidlc-lite-v0.7.0.tar.gz --harness <antigravity|claude|codex|cursor|copilot|kiro-ide|kiro-cli|opencode> --mode advisory --verify`
 4. Delete `/tmp/aidlc-lite-install` and show `git status --short` (do not commit yet).
 ```
 
 ### Option B — Install From GitHub Release in Your Terminal
 
 ```bash
-# 1. Download & verify the v0.6.1 release bundle, then install into the current repo:
-VERSION="v0.6.1" && TMP_DIR="$(mktemp -d)"
+# 1. Download & verify the v0.7.0 release bundle, then install into the current repo:
+VERSION="v0.7.0" && TMP_DIR="$(mktemp -d)"
 curl -fsSL "https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/${VERSION}/aidlc-lite-${VERSION}.tar.gz" -o "${TMP_DIR}/aidlc-lite-${VERSION}.tar.gz"
 curl -fsSL "https://github.com/Tanate2ukdaipung/aidlc-lite/releases/download/${VERSION}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt"
 (cd "${TMP_DIR}" && grep "aidlc-lite-${VERSION}.tar.gz" SHA256SUMS.txt | shasum -a 256 -c -)
@@ -101,8 +105,8 @@ tar -xzf "${TMP_DIR}/aidlc-lite-${VERSION}.tar.gz" -C "${TMP_DIR}"
 python3 "${TMP_DIR}/aidlc-lite-${VERSION}/install.py" . --harness antigravity --mode advisory --verify
 rm -rf "${TMP_DIR}"
 
-# 2. Or quick pinned one-liner from the v0.6.1 release tag:
-AIDLC_REF="v0.6.1" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.6.1/install.sh \
+# 2. Or quick pinned one-liner from the v0.7.0 release tag:
+AIDLC_REF="v0.7.0" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.7.0/install.sh \
   | bash -s -- /path/to/your-repo --verify
 
 # 3. Preview without writing (`--dry-run`) or cleanly uninstall (`--uninstall`, preserves `aidlc/`):
@@ -110,48 +114,48 @@ python3 install.py /path/to/your-repo --dry-run
 python3 install.py /path/to/your-repo --uninstall
 ```
 
-### Upgrading to `v0.6.1` (From an Earlier Version)
+### Upgrading to `v0.7.0` (From an Earlier Version)
 
 Re-running the installer on an existing repository upgrades AI-DLC Lite **in place** without overwriting your project work, memory, or hook mode:
 
 ```bash
 # Optional: preview what will change without modifying any files
-AIDLC_REF="v0.6.1" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.6.1/install.sh \
+AIDLC_REF="v0.7.0" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.7.0/install.sh \
   | bash -s -- . --dry-run
 
 # Upgrade in place and verify hook paths & workspace health
 # (omit --mode to keep your existing advisory/strict setting; existing harnesses auto-refresh)
-AIDLC_REF="v0.6.1" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.6.1/install.sh \
+AIDLC_REF="v0.7.0" curl -fsSL https://raw.githubusercontent.com/Tanate2ukdaipung/aidlc-lite/v0.7.0/install.sh \
   | bash -s -- . --verify
 ```
 
 Or paste this into your AI coding agent inside the target repository:
 
 ```markdown
-Upgrade AI-DLC Lite in this repo to v0.6.1 from https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.6.1:
-1. Download `aidlc-lite-v0.6.1.tar.gz` and `SHA256SUMS.txt` into `/tmp/aidlc-lite-upgrade`.
+Upgrade AI-DLC Lite in this repo to v0.7.0 from https://github.com/Tanate2ukdaipung/aidlc-lite/releases/tag/v0.7.0:
+1. Download `aidlc-lite-v0.7.0.tar.gz` and `SHA256SUMS.txt` into `/tmp/aidlc-lite-upgrade`.
 2. Verify the SHA-256 checksum (`shasum -a 256 -c` / `sha256sum -c`).
-3. Extract and run `python3 /tmp/aidlc-lite-upgrade/aidlc-lite-v0.6.1/install.py . --from-archive /tmp/aidlc-lite-upgrade/aidlc-lite-v0.6.1.tar.gz --verify` (omit `--mode` so my existing hook mode is preserved).
+3. Extract and run `python3 /tmp/aidlc-lite-upgrade/aidlc-lite-v0.7.0/install.py . --from-archive /tmp/aidlc-lite-upgrade/aidlc-lite-v0.7.0.tar.gz --verify` (omit `--mode` so my existing hook mode is preserved).
 4. Delete `/tmp/aidlc-lite-upgrade`, run `/aidlc --doctor` and `/aidlc --version`, and show `git status --short` (do not commit yet).
 ```
 
 **What's upgraded vs. preserved:**
-- **Updated**: `.agents/{rules,skills,workflows,hooks}` (including `v0.6.1` Mockup Parity checks, always-on CLI rules, and surgical uninstall tracking), already-registered harness hook configs (refreshed automatically), and managed blocks in `AGENTS.md` / `.gitignore`.
+- **Updated**: `.agents/{rules,skills,workflows,hooks}` (including `v0.7.0` flow-wide resource awareness, `aidlc_cli.py resources`, targeted persona knowledge loading, intent-scoped usage/budgets, and Claude Code skill registration), already-registered harness hook configs (refreshed automatically), and managed blocks in `AGENTS.md` / `.gitignore`.
 - **Preserved**: `aidlc/` (all spaces, `org.md`/`team.md`/`project.md`, knowledge, codekb, and active/past intents), your `.agents/hooks/config.json` `mode` (`advisory` or `strict`) and disabled hooks, custom user files under `.agents/`, and custom lines in `AGENTS.md` / `CLAUDE.md` / `.gitignore`.
 - **Upgrading from pre-`0.6.x`**: Active intents automatically backfill `brief.md` and `decisions.md` on `/aidlc --resume`. Because `project.md` is preserved untouched, add a `## UI & Design System` heading manually if you want persistent UI tokens across releases. If you edited a previously shipped `AGENTS.md`, the installer keeps your edits and prints a merge notice.
 
 ### Build a Local Release Bundle (`dist/`)
 
 ```bash
-# Generates deterministic dist/aidlc-lite-v0.6.1.{tar.gz,zip}, SHA256SUMS.txt, and manifest.json
+# Generates deterministic dist/aidlc-lite-v0.7.0.{tar.gz,zip}, SHA256SUMS.txt, and manifest.json
 # and verifies greenfield + brownfield archive installs automatically:
 python3 scripts/build_release.py --verify
 ```
 
-## Quick Start (`v0.6.1`)
+## Quick Start (`v0.7.0`)
 
 1. Install into your project using `install.py` / `install.sh` above (or open this workspace directly).
-2. In your AI coding agent, run:
+2. In your AI coding agent (Claude Code: enable the `claude` harness first, or the commands below won't exist), run:
    - `/aidlc --doctor` — Verify the installation and hook paths.
    - `/aidlc Build a REST API for inventory management` — **Smart Mode Auto-Routing**: detects the best-fit scope from the **5 Core Modes** (routing clear small/medium features to `express`, suggesting `poc` first when wrapping an unproven external platform) and asks a single mode-routing-only confirmation question.
    - **Skip routing with scope shortcuts**: `/aidlc-poc <idea>` (8-stage spike with Promote/Archive exit gate), `/aidlc-express <feature>`, `/aidlc-bugfix <bug>`, `/aidlc-mvp <product>`, `/aidlc-feature <feature>`, or `/aidlc-security-patch <issue>`.
@@ -159,11 +163,12 @@ python3 scripts/build_release.py --verify
    - `/aidlc --status` / `/aidlc --resume` — Check progress or resume across sessions (automatically backfilling `brief.md`/`decisions.md` on pre-`0.6.0` intents).
    - `/aidlc-<stage>` — Run any individual stage in isolation (e.g., `/aidlc-requirements-analysis`, `/aidlc-domain-design`).
 3. Optional 0-token CLI helpers (invoked automatically via always-on rules across compactions):
-   - `python3 .agents/hooks/aidlc_cli.py context-pack` — Bundle non-empty memory rules + `brief.md` + `decisions.md` (skips empty template stubs).
-   - `python3 .agents/hooks/aidlc_cli.py check <stage>` — Run deterministic 0-token pre-gate checks (`produces:`, placeholders, links, `traceability.json`, `[ASSUMED]` decisions, and `## Mockup Parity` when approved mockups exist).
-   - `python3 .agents/hooks/aidlc_cli.py usage --by-phase` — Compare Planning (`ideation + inception`) vs. Building (`construction`) token usage.
+   - `python3 .agents/hooks/aidlc_cli.py context-pack` — Bundle phase-filtered non-empty memory rules + `brief.md` + `decisions.md` + local host CPU/RAM/Disk snapshot (`--full`, `--no-host`).
+   - `python3 .agents/hooks/aidlc_cli.py resources [--host <ssh-target> | --tool docker|kubectl]` — Inspect local host and optional remote/container CPU, RAM, and Disk capacity + recommended parallel concurrency (read-only, fail-open).
+   - `python3 .agents/hooks/aidlc_cli.py check <stage>` — Run deterministic 0-token pre-gate checks (`produces:`, placeholders, links, `traceability.json`, `[ASSUMED]` decisions, `brief.md`/`decisions.md` size hygiene, and `## Mockup Parity` when approved mockups exist).
+   - `python3 .agents/hooks/aidlc_cli.py usage --by-phase [--intent <slug>]` — Compare Planning (`ideation + inception`) vs. Building (`construction`) token usage with optional soft budget advisories.
 
-## Optional Universal Hooks & Team-Scale CLI (`v0.6.1` — Python 3 Stdlib, Zero Bun)
+## Optional Universal Hooks & Team-Scale CLI (`v0.7.0` — Python 3 Stdlib, Zero Bun)
 
 AI-DLC Lite works 100% as pure Markdown (`v0.1.0`), and ships **10 lightweight, advisory-by-default hooks** plus a **unified zero-Bun CLI** written purely in **Python 3 stdlib** (`.agents/hooks/aidlc_hook.py`, `.agents/hooks/aidlc_cli.py`, `.agents/hooks/lib/` — zero Bun, zero `npm`/`pip` packages, zero `~/.kiro/settings/permissions.yaml` edits).
 
@@ -187,7 +192,8 @@ AI-DLC Lite works 100% as pure Markdown (`v0.1.0`), and ships **10 lightweight, 
 | `aidlc_cli.py audit replay [--limit N]` / `audit count` | Chronological merged reader across legacy `audit.md` + all per-clone `audit/*.md` shards |
 | `aidlc_cli.py check <stage> [--json]` | 0-token deterministic pre-gate check (`produces:`, unfilled `[Answer]:`/`TBD`/`TODO`/`{{...}}`, broken relative links, `traceability.json`, and unconfirmed `[ASSUMED]` decisions) |
 | `aidlc_cli.py checks [--file PATH]` | Auto-detected project-wide linters & type-checkers (`py_compile`, `ruff`, `mypy`, `pyright`, `biome`, `eslint`, `tsc`, `go vet`, `cargo check`) |
-| `aidlc_cli.py context-pack [--phase P]` | Compact digest of only non-empty memory rules (skipping unmodified template stubs) + `<record>/brief.md` + `<record>/decisions.md` |
+| `aidlc_cli.py context-pack [--phase P] [--full] [--no-host]` | Compact phase-filtered digest of non-empty memory rules + `<record>/brief.md` + `<record>/decisions.md` + local host CPU/RAM/Disk snapshot |
+| `aidlc_cli.py resources [--host TARGET] [--tool docker\|kubectl]` | Zero-dependency local host and optional read-only remote SSH/`docker`/`kubectl` CPU, RAM, and Disk capacity check with safe `recommended_concurrency` |
 | `aidlc_cli.py workspace add-repo <name> [--url] [--reason]` | Add one sibling repo to `aidlc/repos.json`, clone it with your own git, and sync `.gitignore` / `.code-workspace` (an address must come from you) |
 | `aidlc_cli.py plan stamp\|status\|show [--unit U]` | Fingerprint the approved code plan; a plan changed after approval needs approval again (`status` exits 1 on `changed`) |
 | `aidlc_cli.py workspace sync` / `workspace doctor` | Multi-repo `aidlc/repos.json` clone sync, managed `.gitignore` `/<repo>/` entries, `.code-workspace`, and per-repo CodeKB health |
@@ -208,7 +214,7 @@ python3 .agents/hooks/enable.py --check-hook-paths
 # Refresh already-enabled harness configs after upgrading AI-DLC Lite
 python3 .agents/hooks/enable.py --refresh
 
-# Enable hooks for one or more harnesses:
+# Enable hooks for one or more harnesses (claude also adds the /aidlc slash commands):
 # antigravity | claude | codex | cursor | copilot | kiro-ide | kiro-cli | opencode | all
 python3 .agents/hooks/enable.py claude cursor kiro-ide
 

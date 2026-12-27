@@ -2,6 +2,32 @@
 
 All notable changes to **AI-DLC Lite** are documented in this file.
 
+## [0.7.0] - 2026-12-27
+
+Flow-wide Resource Awareness (LLM context/token diet, model-tier & read/output discipline, intent-scoped usage & soft budgets, and local + related remote host CPU/RAM/Disk awareness) plus Claude Code slash-command skill linking.
+
+### Added
+- **Local & Related-Host (SSH / Tool) CPU, RAM, and Disk Awareness**:
+  - Added zero-dependency `.agents/hooks/lib/host_resources.py` and `python3 .agents/hooks/aidlc_cli.py resources [--host <ssh-target>] [--hosts-from-config] [--tool docker|kubectl] [--timeout N] [--json]`.
+  - Automatically inspects local CPU cores, 1-min load ratio, RAM (macOS `sysctl`/`vm_stat`, Linux `/proc/meminfo`, safe fallback), and workspace Disk (`shutil.disk_usage`), computing pressure (`ok` | `elevated` | `high`), compact badges (`CPU!` / `RAM!` / `DISK!`), and `recommended_concurrency`.
+  - Probes related remote hosts only on demand via strictly read-only, non-interactive `ssh -o BatchMode=yes -o ConnectTimeout=<sec>` or read-only `docker` / `kubectl` commands — always advisory and fail-open (`exit 0` on timeouts/unreachable hosts).
+  - Embedded compact 1-line local host capacity into `aidlc_cli.py context-pack` (`--no-host` opt-out), pressure badges into `aidlc_cli.py statusline`, and advisory notes into `aidlc_hook.py` (`session-start`).
+- **Flow-Wide Resource Discipline & Model-Tier Matrix**:
+  - Added **§11 Resource Awareness Across Every Flow** in `.agents/rules/aidlc-core.md`, **§15 Resource Discipline** in `.agents/workflows/protocols/stage-protocol.md`, explicit model-tier & host-bounded parallelism guidance in `.agents/skills/aidlc/SKILL.md`, `stage-protocol-ensemble.md`, `stage-protocol-reviewer.md`, `stage-protocol-construction.md`, `stage-protocol-swarm.md`, and compute/remote-heavy stage docs (`reverse-engineering`, `build-and-test`, `deployment-execution`, `environment-provisioning`, `performance-validation`).
+- **Configurable Soft Budgets & Context Hygiene Checks**:
+  - Added `resources` threshold block to `.agents/hooks/config.json` (`warn_ram_pct`, `warn_cpu_load_ratio`, `warn_disk_pct`, `max_brief_lines`, `max_decisions_rows`, `max_context_pack_chars`, `remote_timeout_sec`, `budget_tokens`, `budget_usd`, `remote_hosts`).
+  - Extended `aidlc_cli.py check <stage>` (`.agents/hooks/lib/stage_checks.py`) with non-blocking warnings when `brief.md > 35` lines or `decisions.md > 60` rows.
+  - Added `.agents/hooks/tests/test_resource_awareness.py` and `.agents/hooks/tests/test_claude_skills.py` (raising unit test suite to `77/77`).
+
+### Changed
+- **Targeted Delegated Knowledge Loading (Context Diet)**: Replaced the blanket knowledge-directory preflight (~20k+ tokens/dispatch) across all 14 agent personas (`.agents/workflows/agents/*.md`) and `.agents/rules/aidlc-memory.md` with targeted, on-demand loading.
+- **Phase-Filtered `context-pack`**: `.agents/hooks/lib/context_pack.py` filters phase-irrelevant standard `org.md` sections and condenses oversized boilerplate bullets by default (pass `--full` for verbatim `org.md`), emitting a soft advisory if the pack exceeds `max_context_pack_chars`.
+- **Intent-Scoped Usage Telemetry & Model Rates**: `.agents/hooks/lib/usage_ledger.py` tags new rows with `space`, `intent`, `phase`, and `stage`, supports `aidlc_cli.py usage --intent <slug>` / `--all-intents`, surfaces soft budget advisories (`BUDGET!` in `statusline`, `context-pack`, and hooks), updates `/aidlc-session-cost` (`--by-phase`, `--intent`, `resources`), and refreshes `.agents/hooks/model-rates.json` with current model families.
+- **Slimmed `aidlc-composer-agent.md` & Deduplicated Stage Helpers**: Trimmed `.agents/workflows/agents/aidlc-composer-agent.md` from 816 lines (~48.5 KB) to ~115 lines (~6.3 KB) of pure-Markdown AI-DLC Lite instructions, and refactored `.agents/hooks/aidlc_hook.py` to delegate stage-produces helpers directly to `.agents/hooks/lib/stage_checks.py`.
+
+### Fixed
+- **Claude Code slash commands after install**: enabling the `claude` harness (`--harness claude` / `enable.py claude`) only wrote hooks, so `/aidlc` and the stage and scope commands were never registered. It now links `.agents/skills` to `.claude/skills` (per skill if that directory already exists, leaving user skills alone; copies where symlinks aren't available, and edited copies are never overwritten or deleted). `--uninstall` removes them, `enable.py --status` / `aidlc_cli.py workspace doctor` / `/aidlc --doctor` warn when they're missing or stale, and the docs mark the step as required.
+
 ## [0.6.1] - 2026-12-24
 
 Real-world workflow refinements (from multi-release iterative and greenfield MVP sessions), progressive 5-Core-Mode disclosure, 3-layer Mockup-to-Code visual testing parity, and `v0.6.0` Round 2 QA polish (`n1–n5`).

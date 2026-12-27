@@ -41,6 +41,8 @@ outputs: load-test-plan.md, test-results.md, nfr-validation-matrix.md, performan
 
 # Performance Validation & Load Testing
 
+> **Resource check (advisory)**: Before starting load tests, run `python3 .agents/hooks/aidlc_cli.py resources [--host <target> | --tool docker|kubectl]` to inspect local load-generator and target-host CPU, RAM, and Disk headroom so test traffic does not saturate an already-constrained host unintentionally.
+
 ## Steps
 
 ### Step 1: Load Prior Context

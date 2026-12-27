@@ -144,7 +144,9 @@ repo's snapshot `paths`; the deeply analyzed result MUST stay within that set.
 
 For each repo selected for scanning, the developer scans `<repo>`'s codebase
 (the sibling dir `<workspace>/<repo>/`; for a single-repo intent this is the
-whole codebase) for:
+whole codebase) — using targeted search/line-range reads (avoiding bulk dumps of
+generated/vendor/large files) and respecting local host CPU/RAM/Disk limits from
+`aidlc_cli.py context-pack` / `resources` — for:
 - All packages, modules, and their purposes
 - Build systems, configuration, and dependency relationships
 - External and internal APIs (endpoints, contracts, methods)

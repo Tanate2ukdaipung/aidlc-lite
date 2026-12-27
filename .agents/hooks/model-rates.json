@@ -1,5 +1,5 @@
 {
-  "_comment": "Editable USD per 1M tokens rates used by AI-DLC Lite v0.4.0 usage_ledger.py for optional cost estimates. Update freely for your provider pricing.",
+  "_comment": "Editable USD per 1M tokens rates used by AI-DLC Lite usage_ledger.py for optional cost estimates. Update freely for your provider pricing.",
   "rates": {
     "claude-opus-4": {
       "input_per_1m": 15.0,
@@ -16,25 +16,55 @@
       "output_per_1m": 15.0,
       "cache_read_per_1m": 0.3
     },
+    "claude-haiku-4": {
+      "input_per_1m": 1.0,
+      "output_per_1m": 5.0,
+      "cache_read_per_1m": 0.1
+    },
     "claude-haiku": {
       "input_per_1m": 0.8,
       "output_per_1m": 4.0,
       "cache_read_per_1m": 0.08
+    },
+    "gemini-3-pro": {
+      "input_per_1m": 2.0,
+      "output_per_1m": 12.0,
+      "cache_read_per_1m": 0.5
+    },
+    "gemini-3-flash": {
+      "input_per_1m": 0.25,
+      "output_per_1m": 1.5,
+      "cache_read_per_1m": 0.06
     },
     "gemini-2.5-pro": {
       "input_per_1m": 1.25,
       "output_per_1m": 10.0,
       "cache_read_per_1m": 0.31
     },
+    "gemini-2.5-flash-lite": {
+      "input_per_1m": 0.075,
+      "output_per_1m": 0.3,
+      "cache_read_per_1m": 0.02
+    },
     "gemini-2.5-flash": {
       "input_per_1m": 0.15,
       "output_per_1m": 0.6,
       "cache_read_per_1m": 0.0375
     },
+    "gpt-5-mini": {
+      "input_per_1m": 0.25,
+      "output_per_1m": 2.0,
+      "cache_read_per_1m": 0.025
+    },
     "gpt-5": {
       "input_per_1m": 1.25,
       "output_per_1m": 10.0,
       "cache_read_per_1m": 0.125
+    },
+    "gpt-4.1-mini": {
+      "input_per_1m": 0.4,
+      "output_per_1m": 1.6,
+      "cache_read_per_1m": 0.1
     },
     "gpt-4.1": {
       "input_per_1m": 2.0,

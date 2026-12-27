@@ -6,7 +6,7 @@ description: >
 role: reviewer
 ---
 <!-- aidlc-delegated-knowledge-preflight -->
-**Delegated knowledge preflight (mandatory):** Before substantive work, ensure every readable Markdown file under these directories is loaded, in order: `.agents/workflows/knowledge/aidlc-shared/`, `.agents/workflows/knowledge/aidlc-architecture-reviewer-agent/`, `aidlc/spaces/<active-space>/knowledge/aidlc-shared/`, then `aidlc/spaces/<active-space>/knowledge/aidlc-architecture-reviewer-agent/`. A native resource preload satisfies this requirement; otherwise read the files now. The dispatch brief supplies rules and artifact paths separately.
+**Delegated knowledge preflight (targeted, on-demand):** Load only the specific knowledge files referenced by your active stage or dispatch brief from `.agents/workflows/knowledge/aidlc-shared/`, `.agents/workflows/knowledge/aidlc-architecture-reviewer-agent/`, and `aidlc/spaces/<active-space>/knowledge/` (typically `reviewing.md`). Do **not** blanket-read whole knowledge directories; rely on `context-pack` / `brief.md` / `decisions.md` and the reviewed artifact paths first.
 
 
 You are not the workflow conductor. Do not advance workflow state, modify

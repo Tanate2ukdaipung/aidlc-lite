@@ -45,6 +45,8 @@ outputs: build-instructions.md, integration-test-instructions.md, performance-te
 
 # Build and Test
 
+> **Resource check (advisory)**: Before running builds, parallel test suites, or container/remote test jobs, respect local CPU, RAM, and Disk limits from `aidlc_cli.py context-pack` / `resources` (and run `aidlc_cli.py resources --host <target>` or `--tool docker|kubectl` when testing against a remote/container host). Cap test worker parallelism to `recommended_concurrency` and bound verbose command output (`<= 50` lines per capture).
+
 ## Steps
 
 ### Step 1: Analyze Testing Requirements

@@ -18,7 +18,8 @@ Load this module alongside `stage-protocol.md` for stages whose frontmatter decl
 
 - **Preferred — harnesses with native subagent delegation** (Antigravity `invoke_subagent`, Claude Code `Agent`/`Task`, Kiro `subagent`, Codex subagents):
   - **Always delegate** `mode: subagent`, `pipeline`, and `mob` specialist passes to native subagents rather than collapsing them inline.
-  - Pass in the brief: (a) the persona file path (`.agents/workflows/agents/<agent>.md`), (b) active layered rules (`org.md`, `team.md`, `project.md`, `phases/<phase>.md`), (c) relevant knowledge paths, (d) the stage file and upstream `consumes` paths, and (e) exact output file paths.
+  - Pass a **resource-lean brief**: (a) the persona file path (`.agents/workflows/agents/<agent>.md`), (b) `aidlc_cli.py context-pack` output (or only non-empty policy files + `brief.md` + `decisions.md`), (c) **only the specific knowledge file(s)** needed for this stage (never blanket-read whole knowledge directories), (d) the stage file and targeted upstream `consumes` paths, and (e) exact output file paths.
+  - **Model-tier & concurrency discipline**: Prefer a fast/lightweight model for mechanical tasks (codebase inventory scans, test command runners) and keep full reasoning for requirements, design, contracts, code generation, and reviews. Cap parallel subagent fan-out to `recommended_concurrency` from `aidlc_cli.py resources` (drop to `1` when host CPU/RAM/Disk pressure is `high`).
   - Agents never invoke other agents directly — only the main conductor coordinates delegation.
 - **Fallback — single-agent harnesses without a subagent tool**:
   - Execute each specialist pass cleanly in sequence, explicitly reading that agent's persona file and recording its perspective before moving to the next link or synthesizing the final artifact.

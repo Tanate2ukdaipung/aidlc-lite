@@ -213,6 +213,7 @@ def workspace_doctor(root: Path, *, space: str = "default") -> Dict[str, Any]:
     """Inspect multi-repo checkout health, `.gitignore` sync, and per-repo CodeKB status."""
     enable = _import_enable()
     gi_status = enable.gitignore_status(root)
+    warnings = enable.claude_skills_issues(root)
     repos, err = load_repos_manifest(root)
 
     if err:
@@ -221,6 +222,7 @@ def workspace_doctor(root: Path, *, space: str = "default") -> Dict[str, Any]:
             "mode": "multi-repo",
             "error": err,
             "gitignore": gi_status,
+            "warnings": warnings,
             "repos": [],
         }
 
@@ -229,6 +231,7 @@ def workspace_doctor(root: Path, *, space: str = "default") -> Dict[str, Any]:
             "ok": gi_status == "UP TO DATE",
             "mode": "single-repo",
             "gitignore": gi_status,
+            "warnings": warnings,
             "repos": [],
             "message": "Single-repo workspace (no aidlc/repos.json).",
         }
@@ -293,6 +296,7 @@ def workspace_doctor(root: Path, *, space: str = "default") -> Dict[str, Any]:
         "ok": all_ok,
         "mode": "multi-repo",
         "gitignore": gi_status,
+        "warnings": warnings,
         "code_workspace": ws_path.name if ws_path.is_file() else f"MISSING ({ws_path.name})",
         "repos": repo_reports,
     }
@@ -302,6 +306,7 @@ def format_doctor_report(report: Dict[str, Any]) -> str:
     lines = [
         f"Workspace mode   : {report.get('mode')}",
         f"Managed .gitignore: {report.get('gitignore')}",
+        *[f"WARN             : {w}" for w in report.get("warnings", [])],
     ]
     if report.get("error"):
         lines.append(f"Error            : {report['error']}")

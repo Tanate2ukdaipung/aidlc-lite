@@ -14,7 +14,7 @@ Non-destructive guarantees:
 Usage:
   python3 install.py /path/to/target-repo
   python3 install.py /path/to/target-repo --harness antigravity claude --mode advisory --verify
-  python3 install.py --from-archive dist/aidlc-lite-v0.6.1.tar.gz /path/to/target-repo
+  python3 install.py --from-archive dist/aidlc-lite-v0.7.0.tar.gz /path/to/target-repo
   python3 install.py /path/to/target-repo --dry-run
   python3 install.py /path/to/target-repo --uninstall
 """
@@ -82,7 +82,7 @@ def read_version(source_root: Path) -> str:
                 return ver.strip()
         except (OSError, ValueError) as exc:
             print(f"[aidlc-lite] warning: could not read version from {cfg_path}: {exc}", file=sys.stderr)
-    return "0.6.1"
+    return "0.7.0"
 
 
 def _is_safe_member_path(base: Path, member_name: str) -> bool:
@@ -466,6 +466,8 @@ def install_into_repo(
             print(f"  - [dry-run] would refresh existing harness configs: {', '.join(existing_harnesses)}")
         if harnesses or mode:
             print(f"  - [dry-run] would configure harnesses={harnesses or ['(existing)']} mode={mode or '(unchanged)'}")
+        if "claude" in existing_harnesses or {"claude", "all"} & set(harnesses):
+            print("  - [dry-run] would link .agents/skills into .claude/skills")
         if verify:
             print("  - [dry-run] would run post-install verification (--status, --check-hook-paths, statusline, workspace doctor)")
         return 0
@@ -501,6 +503,11 @@ def install_into_repo(
 
     print(f"\nDone! AI-DLC Lite v{version} is ready in {target_root}.")
     print("Next step: open the repo in your AI coding agent and run `/aidlc --doctor`.")
+    if not (target_root / ".claude" / "skills" / "aidlc" / "SKILL.md").is_file():
+        print(
+            "Claude Code users: `/aidlc` slash commands require `python3 .agents/hooks/enable.py claude` "
+            "(or re-run install.py with `--harness claude`)."
+        )
     return 0
 
 
@@ -554,7 +561,12 @@ def uninstall_from_repo(target_root: Path, *, dry_run: bool) -> int:
             )
             if res.returncode != 0:
                 print(f"  - warning: enable.py uninstall returned {res.returncode}: {res.stderr.strip()}")
-            print("  - removed AI-DLC Lite hook registrations from all harnesses")
+                print("  - warning: some hook registrations may remain; check your harness config files")
+            else:
+                print("  - removed AI-DLC Lite hook registrations from all harnesses")
+            for line in res.stdout.splitlines():
+                if line.startswith("kept "):
+                    print(f"  - {line}")
 
     # Remove AI-DLC managed paths under .agents/ (preserving user-added files when managed_files is recorded)
     removed_count = 0

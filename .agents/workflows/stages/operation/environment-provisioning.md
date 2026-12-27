@@ -36,6 +36,8 @@ outputs: environment-inventory.md, validation-report.md, environment-provisionin
 
 # Environment Provisioning
 
+> **Resource check (advisory)**: Before provisioning or running heavy IaC/container operations against local or related remote hosts (SSH, `docker`, `kubectl`), check CPU, RAM, and Disk capacity via `python3 .agents/hooks/aidlc_cli.py resources [--host <target> | --tool docker|kubectl]` and scale concurrency down or warn softly if resources are tight.
+
 ## Steps
 
 ### Step 1: Load Prior Context

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI-DLC Lite v0.6.1 — Unified Zero-Bun Team-Scale Utility CLI (Python 3 stdlib).
+AI-DLC Lite v0.7.0 — Unified Zero-Bun Team-Scale Utility CLI (Python 3 stdlib).
 
 Subcommands:
   audit        replay | count                     (#1 Per-clone audit shards)
@@ -34,6 +34,7 @@ from lib import (  # noqa: E402
     code_checks,
     context_pack,
     documentkb,
+    host_resources,
     plan_fingerprint,
     stage_checks,
     unit_board,
@@ -367,7 +368,14 @@ def cmd_check(root: Path, args: argparse.Namespace) -> int:
 
 def cmd_context_pack(root: Path, args: argparse.Namespace) -> int:
     space, _, rec = resolve_space_and_record(root, args.space, args.intent)
-    pack = context_pack.build_context_pack(root, space=space, record_dir=rec, phase=args.phase)
+    pack = context_pack.build_context_pack(
+        root,
+        space=space,
+        record_dir=rec,
+        phase=args.phase,
+        full=bool(getattr(args, "full", False)),
+        include_host=not bool(getattr(args, "no_host", False)),
+    )
     if args.json:
         _print_json(pack)
     else:
@@ -375,16 +383,34 @@ def cmd_context_pack(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_resources(root: Path, args: argparse.Namespace) -> int:
+    report = host_resources.collect_resources(
+        root,
+        hosts=getattr(args, "host", None) or [],
+        include_config_hosts=bool(getattr(args, "hosts_from_config", False)),
+        tools=getattr(args, "tool", None) or [],
+        timeout=getattr(args, "timeout", None),
+    )
+    if args.json:
+        _print_json(report)
+    else:
+        print(host_resources.format_resources_report(report))
+    return 0
+
+
 def cmd_usage(root: Path, args: argparse.Namespace) -> int:
     _, _, rec = resolve_space_and_record(root, args.space, args.intent)
+    filter_intent = None
+    if not getattr(args, "all_intents", False):
+        filter_intent = getattr(args, "usage_intent", None) or args.intent
     if getattr(args, "by_phase", False):
-        by_phase = usage_ledger.summarize_usage_by_phase(root, record_dir=rec)
+        by_phase = usage_ledger.summarize_usage_by_phase(root, record_dir=rec, intent=filter_intent)
         if args.json:
             _print_json(by_phase)
         else:
             print(usage_ledger.format_phase_usage_report(by_phase))
         return 0
-    summary = usage_ledger.summarize_usage(root, record_dir=rec)
+    summary = usage_ledger.summarize_usage(root, record_dir=rec, intent=filter_intent)
     if args.json:
         _print_json(summary)
     else:
@@ -405,7 +431,7 @@ def cmd_statusline(root: Path, _args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="aidlc_cli.py",
-        description="AI-DLC Lite v0.6.1 — Unified Zero-Bun Team-Scale Utility CLI",
+        description="AI-DLC Lite v0.7.0 — Unified Zero-Bun Team-Scale Utility CLI",
     )
     parser.add_argument("--root", help="Workspace root override (auto-detected by default)")
     parser.add_argument("--space", help="Space override (defaults to aidlc/active-space or `default`)")
@@ -433,9 +459,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_chk.add_argument("--json", action="store_true")
 
     # context-pack
-    p_cp = sub.add_parser("context-pack", help="Bundle non-empty memory rules + brief.md + decisions.md")
+    p_cp = sub.add_parser("context-pack", help="Bundle non-empty memory rules + brief.md + decisions.md + local host resources")
     p_cp.add_argument("--phase", default=None, help="Optional phase override (ideation/inception/construction/operation)")
+    p_cp.add_argument("--full", action="store_true", help="Include all org.md sections verbatim without phase filtering")
+    p_cp.add_argument("--no-host", action="store_true", help="Omit the local host CPU/RAM/Disk snapshot")
     p_cp.add_argument("--json", action="store_true")
+
+    # resources
+    p_res = sub.add_parser("resources", help="Inspect local host and optional remote SSH/tool CPU, RAM, and Disk capacity")
+    p_res.add_argument("--host", action="append", default=[], help="SSH target host to probe read-only (repeatable)")
+    p_res.add_argument("--hosts-from-config", action="store_true", help="Also probe `resources.remote_hosts` from config.json")
+    p_res.add_argument("--tool", action="append", choices=("docker", "kubectl"), default=[], help="Related infra CLI tool to probe read-only (repeatable)")
+    p_res.add_argument("--timeout", type=int, default=None, help="Timeout in seconds for remote/tool probes (default from config.json)")
+    p_res.add_argument("--json", action="store_true")
 
     # workspace
     p_ws = sub.add_parser("workspace", help="Multi-repo workspace sync & doctor (aidlc/repos.json)")
@@ -511,6 +547,8 @@ def build_parser() -> argparse.ArgumentParser:
     # usage
     p_use = sub.add_parser("usage", help="Session activity & optional token/cost rollup")
     p_use.add_argument("--by-phase", action="store_true", help="Break down Planning (ideation+inception) vs Building (construction)")
+    p_use.add_argument("--intent", dest="usage_intent", default=None, help="Filter token/cost telemetry to a specific intent slug")
+    p_use.add_argument("--all-intents", action="store_true", help="Aggregate telemetry across all intents in the workspace")
     p_use.add_argument("--json", action="store_true")
 
     # statusline
@@ -529,6 +567,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "check": cmd_check,
         "checks": cmd_checks,
         "context-pack": cmd_context_pack,
+        "resources": cmd_resources,
         "workspace": cmd_workspace,
         "docs": cmd_docs,
         "units": cmd_units,

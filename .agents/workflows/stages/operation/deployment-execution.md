@@ -44,6 +44,8 @@ outputs: deployment-log.md, smoke-test-results.md, health-check-report.md, deplo
 
 # Deployment Execution
 
+> **Resource check (advisory)**: Before executing deployments, migrations, or rollouts against local or related remote hosts (SSH, `docker`, `kubectl`, or other infra CLI tools), run a lightweight read-only CPU, RAM, and Disk check (`python3 .agents/hooks/aidlc_cli.py resources --host <target>` or `--tool docker|kubectl`) and surface any capacity pressure softly before proceeding.
+
 ## Steps
 
 ### Step 1: Load Prior Context

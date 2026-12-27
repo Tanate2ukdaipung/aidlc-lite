@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI-DLC Lite v0.6.1 — Safe Cross-Harness Hook Activator.
+AI-DLC Lite v0.7.0 — Safe Cross-Harness Hook Activator.
 
 Installs, merges, configures, checks, or uninstalls AI-DLC Lite hooks for any
 combination of the 8 supported industry harnesses without clobbering existing
@@ -21,10 +21,13 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -40,6 +43,8 @@ HARNESSES = (
 )
 VALID_MODES = ("off", "advisory", "strict")
 MARKER_SUBSTR = "aidlc_hook.py"
+COPY_MARKER = ".aidlc-lite-copy"  # records what we copied, so only untouched copies are replaced/removed
+OS_NOISE = ("__pycache__", ".DS_Store", "Thumbs.db", "desktop.ini")
 
 GITIGNORE_BEGIN = (
     "# >>> aidlc-lite managed (do not edit inside; sync via `python3 .agents/hooks/enable.py --sync-gitignore`) >>>"
@@ -208,6 +213,207 @@ def build_powershell_hook_command(harness: str, event: str) -> str:
     )
 
 
+# Claude Code only discovers skills under .claude/skills, so the claude harness
+# links (or copies) .agents/skills there.
+
+
+def _is_aidlc_skill(name: str) -> bool:
+    return name == "aidlc" or name.startswith("aidlc-")
+
+
+def _aidlc_skills(root: Path) -> List[Path]:
+    src = root / ".agents" / "skills"
+    if not src.is_dir():
+        return []
+    return sorted(p for p in src.iterdir() if _is_aidlc_skill(p.name) and (p / "SKILL.md").is_file())
+
+
+def _link_target(link: Path, src: Path) -> str:
+    return os.path.relpath(os.path.realpath(src), os.path.realpath(link.parent))
+
+
+def _is_our_link(path: Path, src: Path) -> bool:
+    """True for a symlink to `src`, or the plain file git checks out for one where symlinks are off."""
+    if path.is_symlink():
+        return os.path.realpath(path) == os.path.realpath(src)
+    if not path.is_file():
+        return False
+    try:
+        text = path.read_text(encoding="utf-8").strip()
+    except (OSError, ValueError):
+        return False
+    return text == _link_target(path, src).replace("\\", "/")
+
+
+def _inside(root: Path, path: Path) -> bool:
+    return Path(os.path.realpath(root)) in Path(os.path.realpath(path)).parents
+
+
+def _try_symlink(link: Path, src: Path) -> bool:
+    try:
+        os.symlink(_link_target(link, src), link, target_is_directory=True)
+    except (OSError, NotImplementedError):  # e.g. Windows without Developer Mode
+        return False
+    return True
+
+
+def _file_digest(path: Path) -> str:
+    # CRLF is folded so a Windows checkout of a committed copy doesn't look like an edit.
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def _skill_digests(folder: Path) -> Dict[str, str]:
+    found: Dict[str, str] = {}
+    for path in folder.rglob("*"):
+        rel = path.relative_to(folder)
+        if rel.name == COPY_MARKER or set(rel.parts) & set(OS_NOISE):
+            continue
+        if path.is_symlink():
+            found[rel.as_posix()] = "symlink"
+        elif path.is_file():
+            found[rel.as_posix()] = _file_digest(path)
+    return found
+
+
+def _is_untouched_copy(entry: Path) -> bool:
+    """True for our copy of this very skill with nothing added or edited since."""
+    try:
+        marker = json.loads((entry / COPY_MARKER).read_text(encoding="utf-8"))
+        shipped = marker["files"]
+        current = _skill_digests(entry)
+        return marker["skill"] == entry.name and all(shipped.get(k) == v for k, v in current.items())
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
+def _remove_managed_skill(entry: Path, src: Path) -> bool:
+    """Remove `entry` only if AI-DLC Lite created it (our link or our marked copy)."""
+    if _is_our_link(entry, src):
+        entry.unlink()
+        return True
+    if not entry.is_symlink() and _is_untouched_copy(entry):
+        shutil.rmtree(entry)
+        return True
+    return False
+
+
+def _copy_skill(src: Path, entry: Path) -> None:
+    """Copy one skill all-or-nothing: an interrupted copy leaves no half-made `entry` behind."""
+    staging = Path(tempfile.mkdtemp(prefix=".aidlc-lite-tmp-", dir=entry.parent.parent))
+    try:
+        built = staging / entry.name
+        shutil.copytree(src, built, ignore=shutil.ignore_patterns(*OS_NOISE))
+        marker = {"skill": entry.name, "files": _skill_digests(built)}
+        (built / COPY_MARKER).write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
+        built.rename(entry)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def _expose_skill(src: Path, entry: Path) -> str:
+    """Link (else copy) one skill. Returns `linked`, `copied`, or `kept` for a user's own entry."""
+    _remove_managed_skill(entry, src)
+    if os.path.lexists(entry):
+        return "kept"
+    if _try_symlink(entry, src):
+        return "linked"
+    _copy_skill(src, entry)
+    return "copied"
+
+
+def _expose_each_skill(root: Path, dst: Path) -> str:
+    skills = _aidlc_skills(root)
+    names = {s.name for s in skills}
+    for entry in list(dst.iterdir()):
+        if _is_aidlc_skill(entry.name) and entry.name not in names:
+            _remove_managed_skill(entry, root / ".agents" / "skills" / entry.name)
+    results = {s.name: _expose_skill(s, dst / s.name) for s in skills}
+    kept = [name for name, how in results.items() if how == "kept"]
+    done = list(results.values())
+    msg = f"claude skills -> .claude/skills ({done.count('linked')} linked, {done.count('copied')} copied)"
+    if kept:
+        msg += f"; left untouched (your own or edited copies): {', '.join(kept)}"
+    return msg
+
+
+def link_claude_skills(root: Path) -> str:
+    """Make `.agents/skills` visible to Claude Code as slash commands, keeping user skills intact."""
+    src = root / ".agents" / "skills"
+    dst = root / ".claude" / "skills"
+    if not _aidlc_skills(root):
+        return "warning: no AI-DLC skills under .agents/skills; nothing to link"
+    if _is_our_link(dst, src):
+        if dst.is_symlink():
+            return "claude skills already linked (.claude/skills -> ../.agents/skills)"
+        dst.unlink()
+    if not os.path.lexists(dst):
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if _try_symlink(dst, src):
+            return "linked .claude/skills -> ../.agents/skills"
+        dst.mkdir()
+    if dst.is_dir() and dst.samefile(src):
+        return "claude skills already shared with .agents/skills"
+    if not dst.is_dir() or not _inside(root, dst):
+        return "warning: .claude/skills is not a directory inside this repo; left as is (slash commands not added)"
+    return _expose_each_skill(root, dst)
+
+
+def _unlink_skills_dir(src: Path, dst: Path) -> None:
+    """Drop the whole-directory link, re-exposing any non-AI-DLC skills it was showing."""
+    others = [p for p in src.iterdir() if p.is_dir() and not _is_aidlc_skill(p.name)] if src.is_dir() else []
+    dst.unlink()
+    if others:
+        dst.mkdir()
+        for skill in others:
+            _expose_skill(skill, dst / skill.name)
+
+
+def unlink_claude_skills(root: Path) -> str:
+    """Remove the links/copies made by `link_claude_skills`; user-owned skills stay."""
+    src = root / ".agents" / "skills"
+    dst = root / ".claude" / "skills"
+    if _is_our_link(dst, src):
+        _unlink_skills_dir(src, dst)
+        return "removed .claude/skills link"
+    if not dst.is_dir() or not _inside(root, dst) or (src.is_dir() and dst.samefile(src)):
+        return "no claude skill links to remove"
+    ours = [e for e in dst.iterdir() if _is_aidlc_skill(e.name)]
+    removed = sum(_remove_managed_skill(e, src / e.name) for e in ours)
+    kept = sorted(e.name for e in ours if (e / COPY_MARKER).is_file())
+    if removed and not dst.is_symlink() and not any(dst.iterdir()):
+        dst.rmdir()
+    msg = f"removed {removed} AI-DLC skill(s) from .claude/skills"
+    if kept:
+        msg += f"\nkept edited or duplicated skill copies in .claude/skills: {', '.join(kept)}"
+    return msg
+
+
+def _same_skill(installed: Path, source: Path) -> bool:
+    try:
+        return installed.read_bytes() == source.read_bytes()
+    except OSError:
+        return False
+
+
+def claude_skills_issues(root: Path) -> List[str]:
+    """Warn when the claude harness is enabled but its slash commands are missing or stale."""
+    try:
+        settings = read_json(root / ".claude" / "settings.json")
+    except (OSError, ValueError) as exc:
+        return [f".claude/settings.json could not be read, so the skill check was skipped ({exc})"]
+    if not entry_has_marker(settings):
+        return []
+    skills = _aidlc_skills(root)
+    dst = root / ".claude" / "skills"
+    bad = [s.name for s in skills if not _same_skill(dst / s.name / "SKILL.md", s / "SKILL.md")]
+    if not bad:
+        return []
+    return [
+        f"{len(bad)} of {len(skills)} AI-DLC skills missing or different in .claude/skills (e.g. /{bad[0]}); "
+        "run `python3 .agents/hooks/enable.py claude` (your own or edited same-named skills are left alone; move them aside to replace them)"
+    ]
+
+
 def install_harness(root: Path, harness: str, *, preserve_disabled: bool = False) -> str:
     src = adapters_dir(root) / harness
     if harness == "antigravity":
@@ -230,7 +436,7 @@ def install_harness(root: Path, harness: str, *, preserve_disabled: bool = False
         dst = root / ".claude" / "settings.json"
         merged = merge_event_hook_map(read_json(dst), read_json(src / "settings.json"))
         write_json(dst, merged)
-        return f"enabled claude -> {dst.relative_to(root)}"
+        return f"enabled claude -> {dst.relative_to(root)}\n{link_claude_skills(root)}"
 
     if harness == "codex":
         dst = root / ".codex" / "hooks.json"
@@ -299,7 +505,8 @@ def uninstall_harness(root: Path, harness: str) -> str:
                 write_json(dst, cleaned)
             else:
                 dst.unlink()
-        return f"uninstalled {harness} ({rel_map[harness].as_posix()})"
+        msg = f"uninstalled {harness} ({rel_map[harness].as_posix()})"
+        return f"{msg}\n{unlink_claude_skills(root)}" if harness == "claude" else msg
 
     if harness == "copilot":
         dst = root / ".github" / "hooks" / "aidlc.json"
@@ -503,6 +710,7 @@ def check_status(root: Path) -> Dict[str, Any]:
         "harnesses": checks,
         "gitignore": gitignore_status(root),
         "hook_path_issues": path_issues,
+        "claude_skills_issues": claude_skills_issues(root),
     }
 
 
@@ -582,6 +790,8 @@ def main(argv: List[str] | None = None) -> int:
         print(f"Hook Paths           : {hp_label}")
         for item in st["hook_path_issues"]:
             print(f"  ! {item}")
+        for item in st["claude_skills_issues"]:
+            print(f"Claude Skills        : WARN ({item})")
         for h, active in st["harnesses"].items():
             mark = "ENABLED" if active else "not enabled"
             print(f"  - {h:12s}: {mark}")

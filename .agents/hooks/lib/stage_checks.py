@@ -17,6 +17,8 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from . import host_resources
+
 
 def _parse_frontmatter(path: Path) -> Tuple[Optional[str], List[str]]:
     """Extract `(phase, produces_list)` from a stage Markdown file's YAML frontmatter."""
@@ -47,6 +49,12 @@ def _parse_frontmatter(path: Path) -> Tuple[Optional[str], List[str]]:
             elif line.strip() and not line.startswith(" "):
                 in_produces = False
     return phase, produces
+
+
+def parse_stage_produces(stage_file: Path) -> List[str]:
+    """Return declared `produces:` stems from a stage file's YAML frontmatter."""
+    _, produces = _parse_frontmatter(stage_file)
+    return produces
 
 
 def find_stage_file(root: Path, stage_slug: str) -> Optional[Path]:
@@ -373,6 +381,9 @@ def check_stage(root: Path, record_dir: Path, stage_slug: str) -> Dict[str, Any]
         errors.extend(m_err)
         warnings.extend(m_warn)
 
+    # 6. Rolling context-capsule hygiene advisories (non-blocking)
+    warnings.extend(_check_context_capsule_hygiene(root, record_dir))
+
     return {
         "ok": len(errors) == 0,
         "stage": stage_slug,
@@ -382,6 +393,41 @@ def check_stage(root: Path, record_dir: Path, stage_slug: str) -> Dict[str, Any]
         "warnings": warnings,
         "assumed_decisions": assumed,
     }
+
+
+def _check_context_capsule_hygiene(root: Path, record_dir: Path) -> List[str]:
+    """Warn softly when brief.md or decisions.md grows past configured context-diet caps."""
+    warnings: List[str] = []
+    cfg = host_resources.load_resource_config(root)
+    max_brief = int(cfg.get("max_brief_lines", 35))
+    max_dec = int(cfg.get("max_decisions_rows", 60))
+
+    brief_path = record_dir / "brief.md"
+    if max_brief > 0 and brief_path.is_file():
+        try:
+            line_count = len(brief_path.read_text(encoding="utf-8", errors="ignore").splitlines())
+            if line_count > max_brief:
+                warnings.append(
+                    f"brief.md has {line_count} lines (soft cap {max_brief}); condense rolling brief to keep context lean"
+                )
+        except OSError:
+            pass
+
+    dec_path = record_dir / "decisions.md"
+    if max_dec > 0 and dec_path.is_file():
+        try:
+            rows = 0
+            for line in dec_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+                s = line.strip()
+                if s.startswith("|") and not s.startswith("|---") and not s.lower().startswith("| id"):
+                    rows += 1
+            if rows > max_dec:
+                warnings.append(
+                    f"decisions.md has {rows} rows (soft cap {max_dec}); archive superseded decisions or promote durable rules to project.md"
+                )
+        except OSError:
+            pass
+    return warnings
 
 
 _MOCKUP_EXTENSIONS = {".md", ".html", ".htm", ".png", ".jpg", ".jpeg", ".webp", ".svg"}

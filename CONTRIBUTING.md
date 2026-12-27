@@ -41,6 +41,7 @@ Read [`HANDOFF.md`](HANDOFF.md) first to confirm:
 ### Step 2 — Edit & Add Regression Tests
 - Keep edits surgical and add unit test coverage under `.agents/hooks/tests/`:
   - Hook behavior & adapters → `test_hooks.py`
+  - Claude Code skill links/copies (enable, upgrade, uninstall, doctor) → `test_claude_skills.py`
   - Scope frontmatter, matrix parity & skill checks → `test_scopes.py`
   - Team-scale CLI modules (usage, shards, unit board, workspace, code checks, documentkb) → `test_v040_modules.py`
   - Upstream methodology content & protocol modules → `test_upstream_content.py`

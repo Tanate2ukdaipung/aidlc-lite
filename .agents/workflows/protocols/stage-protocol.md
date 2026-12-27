@@ -201,3 +201,12 @@ Applies only when **Learnings: on** (see `stage-protocol-learnings.md`). The ste
 ## 14. Advisory Sensor Checklists
 
 Stages declare `sensors: [...]` in their frontmatter. In AI-DLC Lite, these are **advisory pre-gate checklists** under `.agents/workflows/sensors/aidlc-<id>.md` — never blocking hooks. Review each declared checklist before opening the gate and fix real issues or report open items transparently to the user.
+
+---
+
+## 15. Resource Discipline Across Every Stage
+
+Apply these lightweight defaults in every stage (all 11 scopes, `--single`, and `compose`):
+- **Context diet**: Load `aidlc_cli.py context-pack` (phase-filtered by default) + only the specific knowledge guide referenced by the stage; search/grep before reading files and use bounded line ranges; keep `brief.md <= 35 lines` and avoid bloating `decisions.md`.
+- **Bounded output**: Filter or cap shell/test/log output (`head`, `tail`, `grep`, `jq`, `<= 50` lines) before pulling it into context.
+- **Host & related-host CPU, RAM, and Disk**: Respect `recommended_concurrency` from `aidlc_cli.py context-pack` / `resources` before launching parallel subagents, builds, or tests. Before running heavy commands on a related remote host via SSH, `docker`, `kubectl`, or other infra CLI tools, run `python3 .agents/hooks/aidlc_cli.py resources --host <target>` (or `--tool docker|kubectl`) and throttle concurrency or warn the user softly when CPU, RAM, or Disk is constrained. All checks are strictly advisory and fail-open.

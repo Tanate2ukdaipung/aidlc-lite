@@ -1,5 +1,5 @@
 {
-  "version": "0.6.1",
+  "version": "0.7.0",
   "mode": "advisory",
   "audit_sharding": true,
   "hooks": {
@@ -13,5 +13,17 @@
     "code-checks": true,
     "unit-scope": true,
     "usage-tracking": true
+  },
+  "resources": {
+    "warn_ram_pct": 85,
+    "warn_cpu_load_ratio": 1.5,
+    "warn_disk_pct": 90,
+    "max_brief_lines": 35,
+    "max_decisions_rows": 60,
+    "max_context_pack_chars": 12000,
+    "remote_timeout_sec": 3,
+    "budget_tokens": 0,
+    "budget_usd": 0.0,
+    "remote_hosts": []
   }
 }

@@ -11,7 +11,7 @@ description: >
 role: specialist
 ---
 <!-- aidlc-delegated-knowledge-preflight -->
-**Delegated knowledge preflight (mandatory):** Before substantive work, ensure every readable Markdown file under these directories is loaded, in order: `.agents/workflows/knowledge/aidlc-shared/`, `.agents/workflows/knowledge/aidlc-developer-agent/`, `aidlc/spaces/<active-space>/knowledge/aidlc-shared/`, then `aidlc/spaces/<active-space>/knowledge/aidlc-developer-agent/`. A native resource preload satisfies this requirement; otherwise read the files now. The dispatch brief supplies rules and artifact paths separately.
+**Delegated knowledge preflight (targeted, on-demand):** Load only the specific knowledge files referenced by your active stage or dispatch brief from `.agents/workflows/knowledge/aidlc-shared/`, `.agents/workflows/knowledge/aidlc-developer-agent/` (e.g., `re-artifacts.md` during reverse-engineering), and `aidlc/spaces/<active-space>/knowledge/`. Do **not** blanket-read whole knowledge directories; rely on `context-pack` / `brief.md` / `decisions.md` first and open targeted files on demand.
 
 
 # Developer Agent

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI-DLC Lite v0.6.1 — Universal Cross-Harness Hook Core (Python 3 stdlib only).
+AI-DLC Lite v0.7.0 — Universal Cross-Harness Hook Core (Python 3 stdlib only).
 
 Zero external dependencies (no Bun, no pip packages, no jq).
 Supports 8 industry agent harnesses:
@@ -30,7 +30,7 @@ _HOOKS_DIR = str(Path(__file__).resolve().parent)
 if _HOOKS_DIR not in sys.path:
     sys.path.insert(0, _HOOKS_DIR)
 
-from lib import audit_store, code_checks, plan_fingerprint, unit_board, usage_ledger  # noqa: E402
+from lib import audit_store, code_checks, host_resources, plan_fingerprint, stage_checks, unit_board, usage_ledger  # noqa: E402
 
 VALID_MODES = {"off", "advisory", "strict"}
 VALID_HARNESSES = {
@@ -99,23 +99,8 @@ TRACEABLE_DELIVERABLES = {
     "unit-of-work.md": (r"\bUNIT[-_]?\d+", "Unit identifiers (e.g., UNIT-01)"),
 }
 
-PRODUCES_FILENAME_OVERRIDES = {
-    "traceability": "traceability.json",
-    "build-test-results": "test-results.md",
-}
-
-BUILD_AND_TEST_STRATEGY_EXCLUDES = {
-    "minimal": {
-        "integration-test-instructions",
-        "performance-test-instructions",
-        "security-test-instructions",
-    },
-    "standard": {
-        "performance-test-instructions",
-        "security-test-instructions",
-    },
-    "comprehensive": set(),
-}
+PRODUCES_FILENAME_OVERRIDES = stage_checks.PRODUCES_FILENAME_OVERRIDES
+BUILD_AND_TEST_STRATEGY_EXCLUDES = stage_checks.BUILD_AND_TEST_STRATEGY_EXCLUDES
 
 
 def utc_now_iso() -> str:
@@ -456,11 +441,23 @@ def hook_session_resume(root: Path, payload: Dict[str, Any], *, sharding: bool =
     if recovery_file.is_file():
         recovery_note = f" Recovery breadcrumb found at `{recovery_file.relative_to(root)}`."
 
+    resource_note = ""
+    try:
+        res_cfg = host_resources.load_resource_config(root)
+        local_res = host_resources.probe_local_resources(root, cfg=res_cfg)
+        advs = list(local_res.get("advisories", []))
+        budget = usage_ledger.check_budget_advisory(root, intent=intent, cfg=res_cfg)
+        advs.extend(budget.get("advisories", []))
+        if advs:
+            resource_note = " Resource advisory: " + "; ".join(advs) + "."
+    except Exception:
+        pass
+
     return (
         f"AI-DLC Lite active workflow detected (`space={space}`, `intent={intent}`): "
         f"Scope={scope}, Depth={depth}, Phase={phase}, Current Stage={stage}, "
         f"Next={next_stage}, Status={status}. "
-        f"State: `aidlc/spaces/{space}/intents/{intent}/aidlc-state.md`.{recovery_note}"
+        f"State: `aidlc/spaces/{space}/intents/{intent}/aidlc-state.md`.{recovery_note}{resource_note}"
     )
 
 
@@ -623,39 +620,11 @@ def find_stage_file(root: Path, stage_slug: str) -> Tuple[Optional[str], Optiona
 
 
 def parse_stage_produces(stage_file: Path) -> List[str]:
-    try:
-        lines = stage_file.read_text(encoding="utf-8").splitlines()
-    except Exception:
-        return []
-    if not lines or lines[0].strip() != "---":
-        return []
-    produces: List[str] = []
-    in_produces = False
-    for line in lines[1:]:
-        stripped = line.strip()
-        if stripped == "---":
-            break
-        if re.match(r"^produces:\s*\[\s*\]", stripped):
-            return []
-        if re.match(r"^produces:\s*$", stripped):
-            in_produces = True
-            continue
-        if in_produces:
-            if line.startswith((" ", "\t")) and stripped.startswith("- "):
-                item = stripped[2:].strip().strip("'\"")
-                if item:
-                    produces.append(item)
-            elif stripped and not stripped.startswith("#"):
-                in_produces = False
-    return produces
+    return stage_checks.parse_stage_produces(stage_file)
 
 
 def produces_to_filename(stem: str) -> str:
-    if stem in PRODUCES_FILENAME_OVERRIDES:
-        return PRODUCES_FILENAME_OVERRIDES[stem]
-    if "." in stem:
-        return stem
-    return f"{stem}.md"
+    return stage_checks.produces_to_filename(stem)
 
 
 def hook_gate_readiness(root: Path, file_path: str, payload: Dict[str, Any], *, from_disk: bool = False) -> Optional[str]:
@@ -1052,17 +1021,28 @@ def run(harness_arg: str, event: str, payload: Dict[str, Any]) -> int:
         return format_and_exit(harness, event)
 
     if event == "post-tool":
+        advisories: List[str] = []
         if enabled.get("usage-tracking", True):
-            usage_ledger.fold_transcript(root, harness, payload)
+            added = usage_ledger.fold_transcript(root, harness, payload)
+            if added > 0:
+                try:
+                    _, active_intent, _ = resolve_active_record(root)
+                    b = usage_ledger.check_budget_advisory(root, intent=active_intent)
+                    for adv in b.get("advisories", []):
+                        advisories.append(f"[AI-DLC Lite resource advisory] {adv}.")
+                except Exception:
+                    pass
 
         tool_name, file_path, _ = normalize_tool_payload(payload)
         if is_write_tool(tool_name, file_path):
-            advisories = hook_audit_and_sensors(
-                root,
-                file_path,
-                run_audit=enabled.get("audit-write", True),
-                run_sensors=enabled.get("advisory-sensors", True),
-                sharding=sharding,
+            advisories.extend(
+                hook_audit_and_sensors(
+                    root,
+                    file_path,
+                    run_audit=enabled.get("audit-write", True),
+                    run_sensors=enabled.get("advisory-sensors", True),
+                    sharding=sharding,
+                )
             )
             if enabled.get("gate-readiness", True):
                 gw = hook_gate_readiness(root, file_path, payload, from_disk=True)
@@ -1072,15 +1052,25 @@ def run(harness_arg: str, event: str, payload: Dict[str, Any]) -> int:
                 cw = hook_code_checks(root, file_path)
                 if cw:
                     advisories.append(f"[{cw}]")
-            if advisories:
-                return format_and_exit(harness, event, advisory=" ".join(advisories))
+        if advisories:
+            return format_and_exit(harness, event, advisory=" ".join(advisories))
         return format_and_exit(harness, event)
 
     if event in ("pre-compact", "subagent-stop", "session-end"):
+        end_advisories: List[str] = []
         if event == "session-end" and enabled.get("usage-tracking", True):
             usage_ledger.fold_transcript(root, harness, payload)
+            try:
+                _, active_intent, _ = resolve_active_record(root)
+                b = usage_ledger.check_budget_advisory(root, intent=active_intent)
+                for adv in b.get("advisories", []):
+                    end_advisories.append(f"[AI-DLC Lite resource advisory] {adv}.")
+            except Exception:
+                pass
         if enabled.get("checkpoint", True):
             hook_checkpoint(root, event, payload, sharding=sharding)
+        if end_advisories:
+            return format_and_exit(harness, event, advisory=" ".join(end_advisories))
         return format_and_exit(harness, event)
 
     return format_and_exit(harness, event)

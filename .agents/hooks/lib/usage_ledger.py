@@ -19,7 +19,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import audit_store
+from . import audit_store, host_resources
 
 LEDGER_REL = Path("aidlc") / ".aidlc-usage.jsonl"
 OFFSETS_REL = Path("aidlc") / ".aidlc-usage-offsets.json"
@@ -168,8 +168,8 @@ def _as_float(val: Any) -> float:
         return 0.0
 
 
-def _active_phase_and_stage(root: Path) -> Tuple[str, str]:
-    """Return `(active_phase, current_stage)` from the active non-archived intent."""
+def _active_context(root: Path) -> Tuple[str, str, str, str]:
+    """Return `(space, intent, active_phase, current_stage)` from the active non-archived intent."""
     space = "default"
     sp_file = root / "aidlc" / "active-space"
     if sp_file.is_file():
@@ -178,19 +178,26 @@ def _active_phase_and_stage(root: Path) -> Tuple[str, str]:
             space = val.splitlines()[0].strip()
     intent_file = root / "aidlc" / "spaces" / space / "intents" / "active-intent"
     if not intent_file.is_file():
-        return "", ""
-    intent = intent_file.read_text(encoding="utf-8", errors="ignore").strip()
-    if not intent:
-        return "", ""
-    state_path = root / "aidlc" / "spaces" / space / "intents" / intent.splitlines()[0].strip() / "aidlc-state.md"
+        return space, "", "", ""
+    raw_intent = intent_file.read_text(encoding="utf-8", errors="ignore").strip()
+    if not raw_intent:
+        return space, "", "", ""
+    intent = raw_intent.splitlines()[0].strip()
+    state_path = root / "aidlc" / "spaces" / space / "intents" / intent / "aidlc-state.md"
     if not state_path.is_file():
-        return "", ""
+        return space, intent, "", ""
     parsed = _parse_state_brief(state_path)
     fields = parsed["fields"]
     if fields.get("Archived", "").strip().lower() == "true":
-        return "", ""
+        return space, "", "", ""
     phase = (fields.get("Lifecycle Phase") or fields.get("Current Phase") or "").strip().lower()
-    return phase, fields.get("Current Stage", "").strip()
+    return space, intent, phase, fields.get("Current Stage", "").strip()
+
+
+def _active_phase_and_stage(root: Path) -> Tuple[str, str]:
+    """Return `(active_phase, current_stage)` from the active non-archived intent."""
+    _, _, phase, stage = _active_context(root)
+    return phase, stage
 
 
 def fold_transcript(root: Path, harness: str, payload: Dict[str, Any]) -> int:
@@ -226,7 +233,7 @@ def fold_transcript(root: Path, harness: str, payload: Dict[str, Any]) -> int:
         new_offset = prev_offset + len(complete_bytes)
 
         rates = load_rates(root)
-        cur_phase, cur_stage = _active_phase_and_stage(root)
+        cur_space, cur_intent, cur_phase, cur_stage = _active_context(root)
         rows: List[str] = []
         now = utc_now_iso()
         for raw_line in complete_bytes.decode("utf-8", errors="ignore").splitlines():
@@ -245,6 +252,8 @@ def fold_transcript(root: Path, harness: str, payload: Dict[str, Any]) -> int:
             row = {
                 "timestamp": now,
                 "harness": harness,
+                "space": cur_space or "default",
+                "intent": cur_intent or "untagged",
                 "model": model,
                 "phase": cur_phase or "untagged",
                 "stage": cur_stage or "untagged",
@@ -268,8 +277,67 @@ def fold_transcript(root: Path, harness: str, payload: Dict[str, Any]) -> int:
         return 0
 
 
-def summarize_usage(root: Path, record_dir: Optional[Path] = None) -> Dict[str, Any]:
-    """Aggregate token/cost ledger plus optional merged audit event statistics."""
+def _row_matches_intent(row: Dict[str, Any], intent: Optional[str]) -> bool:
+    if not intent:
+        return True
+    return str(row.get("intent") or "").strip() == intent.strip()
+
+
+def evaluate_budget(
+    total_tokens: int,
+    estimated_usd: float,
+    cfg: Dict[str, Any],
+    *,
+    scope_label: str = "workspace",
+) -> Dict[str, Any]:
+    """Evaluate configured opt-in soft token/USD budgets and return non-blocking advisories."""
+    budget_tokens = int(cfg.get("budget_tokens", 0) or 0)
+    budget_usd = float(cfg.get("budget_usd", 0.0) or 0.0)
+    advisories: List[str] = []
+    exceeded = False
+
+    if budget_tokens > 0 and total_tokens >= budget_tokens:
+        exceeded = True
+        advisories.append(
+            f"Soft token budget reached for {scope_label}: {_format_tok(total_tokens)} / {_format_tok(budget_tokens)} tokens"
+        )
+    if budget_usd > 0.0 and estimated_usd >= budget_usd:
+        exceeded = True
+        advisories.append(
+            f"Soft cost budget reached for {scope_label}: ~${estimated_usd:.4f} / ${budget_usd:.2f}"
+        )
+
+    return {
+        "budget_tokens": budget_tokens,
+        "budget_usd": budget_usd,
+        "exceeded": exceeded,
+        "advisories": advisories,
+    }
+
+
+def check_budget_advisory(
+    root: Path,
+    *,
+    intent: Optional[str] = None,
+    cfg: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Convenience helper to evaluate soft budget status for an intent (or workspace)."""
+    conf = cfg if cfg is not None else host_resources.load_resource_config(root)
+    if int(conf.get("budget_tokens", 0) or 0) <= 0 and float(conf.get("budget_usd", 0.0) or 0.0) <= 0.0:
+        return {"budget_tokens": 0, "budget_usd": 0.0, "exceeded": False, "advisories": []}
+    summary = summarize_usage(root, intent=intent, cfg=conf)
+    return summary["budget"]
+
+
+def summarize_usage(
+    root: Path,
+    record_dir: Optional[Path] = None,
+    *,
+    intent: Optional[str] = None,
+    cfg: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Aggregate token/cost ledger (optionally filtered to `intent`) plus merged audit stats."""
+    conf = cfg if cfg is not None else host_resources.load_resource_config(root)
     ledger_path = root / LEDGER_REL
     by_model: Dict[str, Dict[str, Any]] = {}
     total_in = 0
@@ -288,6 +356,8 @@ def summarize_usage(root: Path, record_dir: Optional[Path] = None) -> Dict[str, 
             except Exception:
                 continue
             if not isinstance(row, dict):
+                continue
+            if not _row_matches_intent(row, intent):
                 continue
             model = str(row.get("model") or "unknown")
             inp = _as_int(row.get("input_tokens"))
@@ -321,20 +391,33 @@ def summarize_usage(root: Path, record_dir: Optional[Path] = None) -> Dict[str, 
     if record_dir and record_dir.is_dir():
         audit_summary = audit_store.summarize_events(audit_store.read_merged_events(record_dir))
 
+    total_tokens = total_in + total_out + total_cache
+    est_usd = round(total_usd, 4)
+    scope_label = f"intent `{intent}`" if intent else "workspace"
+    budget = evaluate_budget(total_tokens, est_usd, conf, scope_label=scope_label)
+
     return {
+        "intent": intent,
         "has_telemetry": entries > 0,
         "entries": entries,
         "input_tokens": total_in,
         "output_tokens": total_out,
         "cache_read_tokens": total_cache,
-        "total_tokens": total_in + total_out + total_cache,
-        "estimated_usd": round(total_usd, 4),
+        "total_tokens": total_tokens,
+        "estimated_usd": est_usd,
         "by_model": by_model,
+        "budget": budget,
+        "advisories": list(budget["advisories"]),
         "audit": audit_summary,
     }
 
 
-def summarize_usage_by_phase(root: Path, record_dir: Optional[Path] = None) -> Dict[str, Any]:
+def summarize_usage_by_phase(
+    root: Path,
+    record_dir: Optional[Path] = None,
+    *,
+    intent: Optional[str] = None,
+) -> Dict[str, Any]:
     """Break down token usage into Planning (ideation+inception) vs Building (construction) vs Operation.
 
     Uses exact transcript rows when available; otherwise falls back cleanly to an
@@ -354,6 +437,8 @@ def summarize_usage_by_phase(root: Path, record_dir: Optional[Path] = None) -> D
             except Exception:
                 continue
             if not isinstance(row, dict):
+                continue
+            if not _row_matches_intent(row, intent):
                 continue
             phase = str(row.get("phase") or "untagged").strip().lower() or "untagged"
             inp = _as_int(row.get("input_tokens"))
@@ -482,7 +567,9 @@ def format_usage_report(summary: Dict[str, Any]) -> str:
             ]
         )
 
-    lines.append("### Token & Cost Telemetry")
+    lines.append(
+        f"### Token & Cost Telemetry ({'intent: `' + summary['intent'] + '`' if summary.get('intent') else 'workspace'})"
+    )
     if not summary.get("has_telemetry"):
         lines.append(
             "No token telemetry recorded on this harness yet. "
@@ -495,6 +582,12 @@ def format_usage_report(summary: Dict[str, Any]) -> str:
             f"- **Total tokens**: {_format_tok(summary['total_tokens'])} "
             f"(in: {_format_tok(summary['input_tokens'])}, out: {_format_tok(summary['output_tokens'])}, cache: {_format_tok(summary['cache_read_tokens'])})",
             f"- **Estimated cost**: ~${summary['estimated_usd']:.4f} (rates from `.agents/hooks/model-rates.json`)",
+        ]
+    )
+    for adv in summary.get("advisories") or []:
+        lines.append(f"- **Advisory**: {adv}")
+    lines.extend(
+        [
             "",
             "| Model | Calls | Input | Output | Cache Read | Est. USD |",
             "|---|---|---|---|---|---|",
@@ -564,8 +657,25 @@ def render_statusline(root: Path) -> str:
 
     parts = [f"[AI-DLC] {intent}", scope, f"{stage}{progress}", mode]
 
-    usage = summarize_usage(root)
+    cfg = host_resources.load_resource_config(root)
+    usage = summarize_usage(root, intent=intent, cfg=cfg)
+    if not usage["has_telemetry"]:
+        # Fallback to workspace-wide totals for legacy pre-intent-tagged rows
+        usage = summarize_usage(root, cfg=cfg)
     if usage["has_telemetry"]:
         parts.append(f"{_format_tok(usage['total_tokens'])} tok (~${usage['estimated_usd']:.2f})")
+
+    badges: List[str] = []
+    if usage.get("budget", {}).get("exceeded"):
+        badges.append("BUDGET!")
+    try:
+        local_res = host_resources.probe_local_resources(root, cfg=cfg)
+        host_badges = host_resources.statusline_pressure_badges(local_res)
+        if host_badges:
+            badges.append(host_badges)
+    except Exception:
+        pass
+    if badges:
+        parts.append(" ".join(badges))
 
     return " | ".join(parts)

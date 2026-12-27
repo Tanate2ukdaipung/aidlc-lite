@@ -27,10 +27,10 @@ Resolve `<space>` from `aidlc/active-space` (default: `default`), then read and 
    - Construction: `aidlc/spaces/<space>/memory/phases/construction.md`
    - Operation: `aidlc/spaces/<space>/memory/phases/operation.md`
 
-## Team Knowledge (Optional, Space-Level)
+## Team Knowledge (Targeted, On-Demand)
 
-When acting as a specific persona (e.g., `aidlc-architect-agent`), also read any user-maintained Markdown files present in:
-1. `.agents/workflows/knowledge/aidlc-shared/`
-2. `.agents/workflows/knowledge/<agent-name>/`
-3. `aidlc/spaces/<space>/knowledge/aidlc-shared/` (if it exists)
-4. `aidlc/spaces/<space>/knowledge/<agent-name>/` (if it exists)
+When acting as a specific persona (e.g., `aidlc-architect-agent`), load **only the specific knowledge files needed for the current stage or task** — never blanket-read entire knowledge directories:
+1. `.agents/workflows/knowledge/aidlc-shared/<referenced-file>.md` (only when referenced — e.g., `audit-format.md` only when checking an event schema)
+2. `.agents/workflows/knowledge/<agent-name>/<stage-guide>.md` (only the guide matching the active stage)
+3. `aidlc/spaces/<space>/knowledge/aidlc-shared/` (relevant user-maintained files, if present)
+4. `aidlc/spaces/<space>/knowledge/<agent-name>/` (relevant user-maintained files, if present)
